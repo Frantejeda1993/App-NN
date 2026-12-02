@@ -14,13 +14,11 @@ import { shoppingList, type ShoppingCatalog } from '@/domain/shopping'
 import {
   STATUS_LABELS,
   applyStatus,
-  fallbackAcceptedQuote,
   isAcceptedStatus,
   itemFromTemplate,
   newLocalId,
   newVersionInput,
   nextStatuses,
-  projectPatchForQuote,
 } from '@/domain/quoteLifecycle'
 import { Furniture3DView } from '@/features/furniture/Furniture3DView'
 import type { CatalogRefs } from '@/features/furniture/FurnitureItemEditor'
@@ -28,10 +26,7 @@ import { notifyError, notifyWrite } from '@/lib/notify'
 import { useUnsavedChanges } from '@/lib/useUnsavedChanges'
 import {
   FurnitureItemSchema,
-  ProjectDataSchema,
-  QuoteDataSchema,
   type FurnitureItem,
-  type QuoteData,
   type QuoteStatus,
   type WorkshopSettings,
 } from '@/model'
@@ -41,7 +36,9 @@ import { QuoteItemDialog } from './QuoteItemDialog'
 import { QuoteItemRow } from './QuoteItemRow'
 import { AdjustmentsEditor, FreeLinesEditor, QuoteSummary } from './QuoteParts'
 import { ShoppingListCard } from './ShoppingListCard'
+import { quoteData } from './quoteSession'
 import { QUOTE_TONES, useQuoteCatalog } from './shared'
+import { useQuoteSession } from './useQuoteSession'
 import { Loading } from '@/components/ui/loading'
 
 const back = '/presupuestos'
@@ -57,29 +54,6 @@ const ACTION_LABELS: Record<QuoteStatus, string> = {
   finalizado: 'Finalizar',
   archivado: 'Archivar',
 }
-
-const CONFLICT_MESSAGE = 'Otro socio modificó este presupuesto mientras editabas. Descartá tus cambios para ver los suyos.'
-
-/**
- * Versión del presupuesto en el servidor: el contador `rev` solo sube con cada
- * guardado real. (La hora de modificación no sirve: Firestore primero da una
- * hora estimada y después la confirmada, y eso parecía un cambio de otro socio.)
- */
-const revOf = (q: { rev: number }) => q.rev
-
-function dataOf(q: Quote): QuoteData {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { id, createdBy, createdAt, updatedBy, updatedAt, ...data } = q
-  return structuredClone(data) as QuoteData
-}
-
-/** JSON con claves ordenadas: compara datos sin depender del orden de los campos. */
-const stableKey = (v: unknown): string =>
-  JSON.stringify(v, (_k, x: unknown) =>
-    x && typeof x === 'object' && !Array.isArray(x)
-      ? Object.fromEntries(Object.entries(x as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))
-      : x,
-  )
 
 /** `/presupuestos/:id`: editor del presupuesto. */
 export function QuoteEditorPage() {
@@ -150,12 +124,7 @@ function Editor({
   const navigate = useNavigate()
   const today = todayIso()
 
-  const [draft, setDraftState] = useState<QuoteData>(() => dataOf(quote))
-  const [dirty, setDirty] = useState(false)
-  // Versión del servidor sobre la que se está editando y lo último que escribimos
-  // nosotros (para no confundir nuestro propio guardado con un cambio de otro socio).
-  const [baseRev, setBaseRev] = useState(() => revOf(quote))
-  const [lastWritten, setLastWritten] = useState<string | null>(null)
+  const { draft, dirty, conflict, setDraft, save: write, togglePurchased, discard } = useQuoteSession({ quote, quotes, projects, maps, rates })
   const [itemEdit, setItemEdit] = useState<ItemEdit | null>(null)
   const [openItem, setOpenItem] = useState<string | null>(null)
   const [view3d, setView3d] = useState<{ title: string; items: { key: string; label?: string; item: FurnitureItem }[] } | null>(null)
@@ -164,22 +133,8 @@ function Editor({
   const creatingVersion = useRef(false)
   const materialName = useCallback((id: string | null) => (id ? maps.materials.get(id)?.name : undefined), [maps])
 
-  const serverRev = revOf(quote)
-  if (serverRev !== baseRev) {
-    const mine = lastWritten !== null && stableKey(dataOf(quote)) === lastWritten
-    if (!dirty || mine) {
-      setBaseRev(serverRev)
-      if (!dirty) setDraftState(dataOf(quote))
-    }
-  }
-  const conflict = dirty && serverRev !== baseRev
   // Con cambios sin guardar (o un mueble abierto en edición), avisa antes de salir.
   const { allowLeave } = useUnsavedChanges(dirty || itemEdit !== null)
-
-  const setDraft = (next: QuoteData) => {
-    setDraftState(next)
-    setDirty(true)
-  }
 
   const totals = useMemo(() => computeQuote(draft, maps, rates), [draft, maps, rates])
   const shopping = useMemo(() => shoppingList(draft, maps, rates), [draft, maps, rates])
@@ -187,83 +142,6 @@ function Editor({
   const acceptable = ['enviado', 'vencido', 'aceptado', 'aceptado_parcial'].includes(draft.status)
   const project = projects.find((p) => p.id === draft.projectId) ?? null
   const client = clients.find((c) => c.id === (draft.clientId ?? project?.clientId))
-
-  /** El proyecto a actualizar junto con el presupuesto (mismo lote), si hace falta. */
-  const projectUpdate = (next: QuoteData) => {
-    const p = next.projectId ? projects.find((x) => x.id === next.projectId) : undefined
-    if (!p) return undefined
-    const patch = projectPatchForQuote(
-      p,
-      { id: quote.id, ...next },
-      { previousStatus: draft.status, fallbackAcceptedId: fallbackAcceptedQuote(quotes, p.id, quote.id) },
-    )
-    return patch ? { id: p.id, next: ProjectDataSchema.parse({ ...p, ...patch }) } : undefined
-  }
-
-  /**
-   * Valida y guarda con totales; el proyecto (si cambia) va en el mismo lote.
-   * `message` null = guardado silencioso (solo avisa si falla).
-   */
-  const write = (next: QuoteData, message: string | null) => {
-    if (conflict) {
-      notifyError(new Error(CONFLICT_MESSAGE))
-      return false
-    }
-    const t = computeQuote(next, maps, rates)
-    const parsed = QuoteDataSchema.safeParse({
-      ...next,
-      totals: {
-        subtotalCents: t.subtotalCents,
-        totalCents: t.totalCents,
-        acceptedTotalCents: t.acceptedTotalCents,
-      },
-    })
-    if (!parsed.success) {
-      const i = parsed.error.issues[0]
-      const where =
-        {
-          freeLines: 'Líneas libres',
-          adjustments: 'Ajustes',
-          items: 'Muebles',
-          title: 'Título',
-        }[String(i.path[0])] ?? String(i.path[0])
-      notifyError(new Error(`${where}: ${i.message}`))
-      return false
-    }
-    try {
-      const project = projectUpdate(parsed.data)
-      // El servidor lo guarda con rev + 1: así lo reconocemos como nuestro cuando llega.
-      const written = { ...parsed.data, rev: parsed.data.rev + 1 }
-      setLastWritten(stableKey(written))
-      const res = api.updateQuote(quote.id, parsed.data, me, project)
-      if (message) notifyWrite(res, project ? `${message} · proyecto actualizado` : message)
-      else res.committed.catch(notifyError)
-      setDraftState(written)
-      setDirty(false)
-      return true
-    } catch (e) {
-      notifyError(e)
-      return false
-    }
-  }
-
-  /**
-   * Marcar compras guarda SOLO la lista de compras sobre lo que está en el
-   * servidor: nunca se cuelan otros cambios sin guardar del borrador.
-   */
-  const togglePurchased = (key: string, bought: boolean) => {
-    if (conflict) return notifyError(new Error(CONFLICT_MESSAGE))
-    const base = dataOf(quote)
-    const purchased = bought ? [...new Set([...base.purchased, key])] : base.purchased.filter((k) => k !== key)
-    try {
-      const res = api.updateQuote(quote.id, { ...base, purchased }, me)
-      res.committed.catch(notifyError)
-      setLastWritten(stableKey({ ...base, purchased, rev: base.rev + 1 }))
-      setDraftState((d) => ({ ...d, purchased, rev: base.rev + 1 }))
-    } catch (e) {
-      notifyError(e)
-    }
-  }
 
   const changeStatus = (to: QuoteStatus) => {
     if (itemEdit) return notifyError(new Error('Terminá de editar el mueble antes de cambiar el estado.'))
@@ -279,7 +157,7 @@ function Editor({
     if (creatingVersion.current) return
     creatingVersion.current = true
     try {
-      const res = api.createQuote(newVersionInput({ ...dataOf(quote), id: quote.id }, today, validityDays), me)
+      const res = api.createQuote(newVersionInput({ ...quoteData(quote), id: quote.id }, today, validityDays), me)
       notifyWrite(res, `Versión ${quote.version + 1} creada`)
       navigate(`/presupuestos/${res.id}`)
     } catch (e) {
@@ -681,9 +559,7 @@ function Editor({
               <Button
                 variant="outline"
                 onClick={() => {
-                  setDraftState(dataOf(quote))
-                  setBaseRev(serverRev)
-                  setDirty(false)
+                  discard()
                   setItemEdit(null)
                   setDepositText(null)
                 }}

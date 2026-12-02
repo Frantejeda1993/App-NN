@@ -582,10 +582,10 @@
     "semantic_hash": "8722fd531534d3b5df210b4a25557f51"
   },
   "src/features/quotes/QuoteEditorPage.tsx": {
-    "mtime": 1796245108.402003,
-    "seen": 1796247862.096591,
-    "ast_hash": "afae91ad6171426937b7aa7b86ac4fd5",
-    "semantic_hash": "afae91ad6171426937b7aa7b86ac4fd5"
+    "mtime": 1796249195.3116512,
+    "seen": 1796249258.8144102,
+    "ast_hash": "ff1fcb2e0fd6ab231aaae8766bfdae9f",
+    "semantic_hash": ""
   },
   "src/features/quotes/QuoteItemDialog.tsx": {
     "mtime": 1796245108.4030032,
@@ -1143,6 +1143,24 @@
     "mtime": 1796248457.3679686,
     "seen": 1796248602.5073621,
     "ast_hash": "2b0f33fe9979218d152919758096ccc0",
+    "semantic_hash": ""
+  },
+  "src/features/quotes/quoteSession.test.ts": {
+    "mtime": 1796248987.867113,
+    "seen": 1796249258.8144326,
+    "ast_hash": "0525e80b8a77f04cf01417d70695bc62",
+    "semantic_hash": ""
+  },
+  "src/features/quotes/quoteSession.ts": {
+    "mtime": 1796249008.554014,
+    "seen": 1796249258.8144348,
+    "ast_hash": "5ca625deca9025601031377f44fa9eab",
+    "semantic_hash": ""
+  },
+  "src/features/quotes/useQuoteSession.ts": {
+    "mtime": 1796249036.3086114,
+    "seen": 1796249258.8144417,
+    "ast_hash": "2c3356eb8df3b882f2a9ed5a0cfaac91",
     "semantic_hash": ""
   }
 }
