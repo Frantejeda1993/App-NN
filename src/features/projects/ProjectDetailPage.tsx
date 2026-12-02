@@ -29,8 +29,9 @@ export function ProjectDetailPage() {
   const client = useClient(project?.clientId ?? '')
   const clients = useClients()
   const members = useMembers()
-  // Versión del proyecto al empezar a editar: si otro socio lo cambia mientras
-  // tanto, no se pisa su cambio sin avisar.
+  // Contador de guardados (`rev`) del proyecto al empezar a editar: si otro socio
+  // lo guarda mientras tanto, no se pisa su cambio sin avisar. (La hora de
+  // modificación no sirve: Firestore primero da una estimada y después la confirmada.)
   const [editingSince, setEditingSince] = useState<number | null>(null)
   const editing = editingSince !== null
   const today = todayIso()
@@ -66,8 +67,6 @@ export function ProjectDetailPage() {
     if (status === 'pendiente' || status === 'en_proceso') deliveredAt = null
     save({ status, deliveredAt }, `Estado: ${STATUS_LABELS[status]}`)
   }
-
-  const versionOf = (p: { updatedAt: { toMillis(): number } }) => p.updatedAt?.toMillis?.() ?? 0
 
   const memberName = (email: string) =>
     email === WORKSHOP_SHARE_KEY ? WORKSHOP_LABEL : (members?.find((m) => m.email === email)?.name ?? email)
@@ -113,7 +112,7 @@ export function ProjectDetailPage() {
             ))}
           </Select>
           {!editing && (
-            <Button variant="outline" onClick={() => setEditingSince(versionOf(project))}>
+            <Button variant="outline" onClick={() => setEditingSince(project.rev)}>
               <Pencil /> Editar
             </Button>
           )}
@@ -130,7 +129,7 @@ export function ProjectDetailPage() {
             submitLabel="Guardar cambios"
             onCancel={() => setEditingSince(null)}
             onSubmit={(values) => {
-              if (versionOf(project) !== editingSince) {
+              if (project.rev !== editingSince) {
                 notifyError(
                   new Error('Otro socio modificó este proyecto mientras editabas. Cancelá y volvé a editar para ver sus cambios.'),
                 )

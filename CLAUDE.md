@@ -138,3 +138,17 @@ Todo está en `src/index.css`:
 Cada push a `main` corre lint, typecheck, tests unitarios, tests de reglas y e2e, y si pasan
 publica en GitHub Pages (`https://frantejeda1993.github.io/App-NN/`). Las acciones del CI están
 fijadas por SHA (Dependabot las actualiza).
+
+## Agent skills
+
+### Issue tracker
+
+Issues en GitHub (`Frantejeda1993/App-NN`), con el CLI `gh`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Las cinco etiquetas por defecto: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` y `docs/adr/` en la raíz (se crean cuando hagan falta). See `docs/agents/domain.md`.
