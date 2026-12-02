@@ -2,11 +2,9 @@ import { Box, Copy, Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatEuros } from '@/domain/money'
 import type { ItemBreakdown } from '@/domain/quote'
-import { doorsLabel, itemMeasures } from '@/domain/quotePdf'
+import { doorsLabel, drawersLabel, itemMeasures } from '@/domain/quotePdf'
 import type { FurnitureItem } from '@/model'
 import { Breakdown } from './QuoteParts'
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 export interface QuoteItemRowProps {
   item: FurnitureItem
@@ -64,7 +62,7 @@ export function QuoteItemRow({
               {itemMeasures(it)}
               {it.kind !== 'tabla' && ' mm'}
               {it.kind !== 'tabla' && it.doors.count > 0 && ` · ${doorsLabel(it)}`}
-              {it.kind !== 'tabla' && it.drawers.count > 0 && ` · ${plural(it.drawers.count, 'cajón', 'cajones')}`}
+              {it.kind !== 'tabla' && drawersLabel(it) && ` · ${drawersLabel(it)}`}
             </p>
           </button>
         </div>

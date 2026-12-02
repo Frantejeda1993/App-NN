@@ -4,6 +4,7 @@
  * Se calcula en mm y se devuelve en metros (la escala de three.js).
  */
 import type { FurnitureItem } from '@/model'
+import { drawerTotal } from './quote'
 
 export type PieceKind = 'tabla' | 'lateral' | 'techo' | 'base' | 'trasera' | 'estante' | 'division' | 'puerta' | 'cajon' | 'cajon_caja'
 
@@ -91,17 +92,24 @@ export function furnitureBoxes(item: ItemGeometry, nameOf: NameOf, opts: { open?
   const f = item.fronts.thicknessMm
   const zFront = D + f / 2
   const doors = item.doors.count
-  const drawers = item.drawers.count
-  const drawerZone = drawers === 0 ? 0 : doors === 0 ? H : Math.min(drawers * DRAWER_MM, H / 2)
+  const drawers = drawerTotal(item)
+  const sideBySide = item.drawers.layout === 'horizontal' && drawers > 1
+  // Uno al lado de otro ocupan una sola fila de alto; uno sobre otro, una fila por cajón.
+  const rows = sideBySide ? 1 : drawers
+  const drawerZone = drawers === 0 ? 0 : doors === 0 ? H : Math.min(rows * DRAWER_MM, H / 2)
 
   if (drawers > 0) {
-    const slot = drawerZone / drawers
     const pull = opts.open ? D * 0.6 : 0
     for (let k = 0; k < drawers; k++) {
-      const yc = k * slot + slot / 2
-      add(`cajon-${k + 1}`, 'cajon', [W - GAP, slot - GAP, f], [W / 2, yc, zFront + pull], front)
+      // Uno sobre otro: todo el ancho, apilados. Uno al lado de otro: en fila, cada uno su parte del ancho.
+      const w = sideBySide ? W / drawers : W
+      const h = sideBySide ? drawerZone : drawerZone / drawers
+      const xc = sideBySide ? k * w + w / 2 : W / 2
+      const yc = sideBySide ? drawerZone / 2 : k * h + h / 2
+      add(`cajon-${k + 1}`, 'cajon', [w - GAP, h - GAP, f], [xc, yc, zFront + pull], front)
       if (opts.open) {
-        add(`cajon-caja-${k + 1}`, 'cajon_caja', [innerW - 20, Math.max(slot * 0.6, 40), D * 0.85], [W / 2, yc, D - (D * 0.85) / 2 + pull], body)
+        const boxW = sideBySide ? w - 2 * t - 20 : innerW - 20
+        add(`cajon-caja-${k + 1}`, 'cajon_caja', [Math.max(boxW, 40), Math.max(h * 0.6, 40), D * 0.85], [xc, yc, D - (D * 0.85) / 2 + pull], body)
       }
     }
   }

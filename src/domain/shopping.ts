@@ -4,7 +4,7 @@
  * agrupados por proveedor.
  */
 import type { QuoteData } from '@/model'
-import { computeQuote, effectiveItem, type RatesLike } from './quote'
+import { computeQuote, drawerGroups, effectiveItem, type RatesLike } from './quote'
 
 type Supplier = { supplier: string; url: string }
 
@@ -99,8 +99,10 @@ export function shoppingList(quote: Pick<QuoteData, 'items'>, catalog: ShoppingC
   for (const i of items) {
     const q = i.quantity
     for (const h of i.doors.hinges) addHardware(h.hardwareId, h.qty * q)
-    addHardware(i.drawers.slideHardwareId, i.drawers.count * q)
-    if (i.drawers.handle === 'tirador') addHardware(i.drawers.handleHardwareId, i.drawers.count * q)
+    for (const g of drawerGroups(i)) {
+      addHardware(g.slideHardwareId, g.count * q)
+      if (g.handle === 'tirador') addHardware(g.handleHardwareId, g.count * q)
+    }
     for (const h of i.hardware) addHardware(h.hardwareId, h.qty * q)
     for (const h of i.linearExtras) addHardware(h.hardwareId, h.meters * q)
     manualCents += i.otherHardwareCents

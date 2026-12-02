@@ -1,11 +1,13 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import type { EdgeBanding, Hardware, Material } from '@/data/api'
 import { MoneyInput } from '@/components/ui/money-input'
 import { formatEuros } from '@/domain/money'
 import type { FurnitureItem } from '@/model'
+import { DrawersSection } from './DrawersSection'
+import { NumInput } from './NumInput'
 
 /** Lo que se edita de un mueble (en plantillas no hay id ni aceptación). */
 export type FurnitureDraft = Omit<FurnitureItem, 'id' | 'accepted'>
@@ -80,7 +82,7 @@ export function FurnitureItemEditor({
       dividers: 0,
       back: null,
       doors: { ...value.doors, count: 0, hinges: [] },
-      drawers: { ...value.drawers, count: 0, slideHardwareId: null },
+      drawers: { ...value.drawers, count: 0, slideHardwareId: null, groups: [] },
     })
   }
 
@@ -266,62 +268,13 @@ export function FurnitureItemEditor({
       </Section>
 
       <Section title="Cajones">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Field id={id('drawers')} label="Cajones">
-            <NumInput id={id('drawers')} value={value.drawers.count} onChange={(n) => set('drawers', { ...value.drawers, count: n })} />
-          </Field>
-          <Field id={id('slide')} label="Guía de cajón">
-            <Select
-              id={id('slide')}
-              value={value.drawers.slideHardwareId ?? ''}
-              onChange={(e) => set('drawers', { ...value.drawers, slideHardwareId: e.target.value || null })}
-            >
-              <option value="">Sin guía</option>
-              {slides.map((h) => (
-                <option key={h.id} value={h.id}>
-                  {h.name} ({formatEuros(h.priceCents)})
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {value.drawers.count > 0 && (
-            <Field
-              id={id('handle')}
-              label="Tirador de los cajones"
-              hint={value.drawers.handle === 'gola' ? 'Suma madera de frente y mano de obra por cajón (Catálogo → Tarifas)' : undefined}
-            >
-              <Select
-                id={id('handle')}
-                value={value.drawers.handle}
-                onChange={(e) => {
-                  const handle = e.target.value as FurnitureDraft['drawers']['handle']
-                  set('drawers', { ...value.drawers, handle, handleHardwareId: handle === 'tirador' ? value.drawers.handleHardwareId : null })
-                }}
-              >
-                <option value="tirador">Tirador del catálogo</option>
-                <option value="gola">Gola</option>
-                <option value="push">Push / tip-on</option>
-                <option value="ninguno">Sin tirador</option>
-              </Select>
-            </Field>
-          )}
-          {value.drawers.count > 0 && value.drawers.handle === 'tirador' && (
-            <Field id={id('handle-hw')} label="¿Qué tirador?" hint="Se cobra uno por cajón">
-              <Select
-                id={id('handle-hw')}
-                value={value.drawers.handleHardwareId ?? ''}
-                onChange={(e) => set('drawers', { ...value.drawers, handleHardwareId: e.target.value || null })}
-              >
-                <option value="">Elegí un tirador…</option>
-                {handles.map((h) => (
-                  <option key={h.id} value={h.id}>
-                    {h.name} ({formatEuros(h.priceCents)})
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )}
-        </div>
+        <DrawersSection
+          value={value.drawers}
+          onChange={(drawers) => set('drawers', drawers)}
+          slides={slides}
+          handles={handles}
+          idPrefix={id('drawers')}
+        />
       </Section>
 
         </>
@@ -399,46 +352,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <legend className="mb-1 text-sm font-semibold">{title}</legend>
       {children}
     </fieldset>
-  )
-}
-
-/**
- * Número del mueble. Mientras se escribe se muestra lo tecleado: si queda vacío o
- * no es un número, se avisa y NO se cambia el valor (antes se guardaba un 0 sin
- * avisar). Al salir del campo vuelve a mostrar el valor guardado.
- */
-function NumInput({ id, value, onChange, decimal }: { id: string; value: number; onChange: (n: number) => void; decimal?: boolean }) {
-  const [draft, setDraft] = useState<string | null>(null)
-  const shown = Number.isFinite(value) ? String(value) : ''
-  const parsed = draft === null || draft.trim() === '' ? Number.NaN : Number(draft)
-  const invalid = draft !== null && !Number.isFinite(parsed)
-  const errorId = `${id}-invalid`
-  return (
-    <div className="flex flex-col gap-1">
-      <Input
-        id={id}
-        type="number"
-        inputMode={decimal ? 'decimal' : 'numeric'}
-        min={0}
-        step={decimal ? '0.1' : '1'}
-        value={draft ?? shown}
-        aria-invalid={invalid || undefined}
-        aria-describedby={invalid ? errorId : undefined}
-        onFocus={() => setDraft(shown)}
-        onBlur={() => setDraft(null)}
-        onChange={(e) => {
-          const raw = e.target.value
-          setDraft(raw)
-          const n = raw.trim() === '' ? Number.NaN : Number(raw)
-          if (Number.isFinite(n)) onChange(n)
-        }}
-      />
-      {invalid && (
-        <p id={errorId} role="alert" className="text-xs text-destructive">
-          Ingresá un número
-        </p>
-      )}
-    </div>
   )
 }
 

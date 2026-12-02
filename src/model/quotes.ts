@@ -33,6 +33,15 @@ export type ItemKind = (typeof ITEM_KINDS)[number]
 export const DRAWER_HANDLES = ['tirador', 'gola', 'push', 'ninguno'] as const
 export type DrawerHandle = (typeof DRAWER_HANDLES)[number]
 
+/** Un grupo de cajones iguales (cantidad, guía y tirador) dentro del mismo mueble. */
+export const DrawerGroupSchema = z.object({
+  count: z.number().int().min(1).max(1000),
+  slideHardwareId: nullableId,
+  handle: z.enum(DRAWER_HANDLES).default('tirador'),
+  handleHardwareId: nullableId,
+})
+export type DrawerGroup = z.infer<typeof DrawerGroupSchema>
+
 /** Cómo se reparten las puertas en el frente: una al lado de otra o una sobre otra. */
 export const DOOR_LAYOUTS = ['horizontal', 'vertical'] as const
 export type DoorLayout = (typeof DOOR_LAYOUTS)[number]
@@ -71,8 +80,15 @@ export const FurnitureItemSchema = z.object({
       handle: z.enum(DRAWER_HANDLES).default('tirador'),
       /** Tirador del catálogo (uno por cajón), solo si handle = 'tirador'. */
       handleHardwareId: nullableId,
+      /** vertical = uno sobre otro; horizontal = uno al lado de otro. */
+      layout: z.enum(DOOR_LAYOUTS).default('vertical'),
+      /**
+       * Cajones con características distintas: si hay grupos, mandan ellos (el
+       * total es la suma) y count/guía/tirador de arriba no se usan.
+       */
+      groups: z.array(DrawerGroupSchema).max(20).default([]),
     })
-    .default({ count: 0, slideHardwareId: null, handle: 'tirador', handleHardwareId: null }),
+    .default({ count: 0, slideHardwareId: null, handle: 'tirador', handleHardwareId: null, layout: 'vertical', groups: [] }),
   edgeBanding: z
     .object({ edgeBandingId: nullableId, meters: z.number().min(0).max(10000).default(0) })
     .default({ edgeBandingId: null, meters: 0 }),

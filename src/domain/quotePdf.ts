@@ -7,7 +7,7 @@ import type { FurnitureItem, QuoteData } from '@/model'
 import { formatDateEs } from './dates'
 import { formatEuros } from './money'
 import { formatPercent } from './percent'
-import type { CatalogLike, QuoteTotals } from './quote'
+import { drawerGroups, type CatalogLike, type QuoteTotals } from './quote'
 
 export interface PdfRow {
   description: string
@@ -144,10 +144,23 @@ export function doorsLabel(i: Pick<FurnitureItem, 'doors'>): string {
 }
 
 const HANDLE_TEXT = { gola: 'gola', push: 'push', ninguno: 'sin tirador' } as const
+const GROUP_HANDLE_TEXT = { tirador: 'con tirador', gola: 'con gola', push: 'push', ninguno: 'sin tirador' } as const
 
-/** "3 cajones", "3 cajones (gola)", "1 cajón (push)"…; vacío si no tiene. */
+/**
+ * "3 cajones", "3 cajones (gola)", "2 cajones (uno al lado de otro)",
+ * "4 cajones: 2 con gola, 1 con tirador, 1 push"…; vacío si no tiene.
+ */
 export function drawersLabel(i: Pick<FurnitureItem, 'drawers'>): string {
-  if (i.drawers.count === 0) return ''
-  const base = plural(i.drawers.count, 'cajón', 'cajones')
-  return i.drawers.handle === 'tirador' ? base : `${base} (${HANDLE_TEXT[i.drawers.handle]})`
+  const groups = drawerGroups(i)
+  const total = groups.reduce((s, g) => s + g.count, 0)
+  if (total === 0) return ''
+  const base = plural(total, 'cajón', 'cajones')
+  const side = i.drawers.layout === 'horizontal' && total > 1 ? 'uno al lado de otro' : ''
+  if (groups.length > 1) {
+    const parts = groups.map((g) => `${g.count} ${GROUP_HANDLE_TEXT[g.handle]}`).join(', ')
+    return `${side ? `${base} (${side})` : base}: ${parts}`
+  }
+  const handle = groups[0].handle === 'tirador' ? '' : HANDLE_TEXT[groups[0].handle]
+  const notes = [side, handle].filter(Boolean).join(', ')
+  return notes ? `${base} (${notes})` : base
 }

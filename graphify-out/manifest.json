@@ -276,9 +276,9 @@
     "semantic_hash": "8a924f28bd89dd84627e688c7e8dd481"
   },
   "src/domain/furniture3d.ts": {
-    "mtime": 1796224336.0279443,
-    "seen": 1796224852.055731,
-    "ast_hash": "923df7ec502a3ee70e056c2e74880e8a",
+    "mtime": 1796225660.988361,
+    "seen": 1796226349.9344037,
+    "ast_hash": "952b5c82ae0ff902747eb2e2e4c2ae97",
     "semantic_hash": ""
   },
   "src/domain/generalExpenses.test.ts": {
@@ -336,9 +336,9 @@
     "semantic_hash": "387a0f8de0ca903f3acb5ec28c2fb092"
   },
   "src/domain/quote.ts": {
-    "mtime": 1796224355.2442355,
-    "seen": 1796224852.0558782,
-    "ast_hash": "ae0fa4dcf6ecec67d386ca76dcd70630",
+    "mtime": 1796225631.9688942,
+    "seen": 1796226349.9344325,
+    "ast_hash": "d049ad5502d61d366c5a922860edcc95",
     "semantic_hash": ""
   },
   "src/domain/quoteLifecycle.test.ts": {
@@ -360,9 +360,9 @@
     "semantic_hash": "72e3e290493c75b5bf0da05229d9f62d"
   },
   "src/domain/quotePdf.ts": {
-    "mtime": 1796224355.2509923,
-    "seen": 1796224852.0559273,
-    "ast_hash": "a2d1d51d048f43640d3adae6859e8bee",
+    "mtime": 1796225660.9914,
+    "seen": 1796226349.9344435,
+    "ast_hash": "275f38b44eb307f60010618bf3ad81f3",
     "semantic_hash": ""
   },
   "src/domain/reviewFixes.test.ts": {
@@ -378,9 +378,9 @@
     "semantic_hash": "2e7c9f4e371909632a1f0782e66ecaeb"
   },
   "src/domain/shopping.ts": {
-    "mtime": 1796224355.2571604,
-    "seen": 1796224852.0559623,
-    "ast_hash": "6b8c01f950af93aa2f8c6026f36bc713",
+    "mtime": 1796225660.9893808,
+    "seen": 1796226349.9344506,
+    "ast_hash": "0132762f7cb5899535802285c8c26a34",
     "semantic_hash": ""
   },
   "src/domain/wallet.test.ts": {
@@ -486,9 +486,9 @@
     "semantic_hash": ""
   },
   "src/features/furniture/FurnitureItemEditor.tsx": {
-    "mtime": 1796224355.290635,
-    "seen": 1796224852.0561965,
-    "ast_hash": "cdcdcbd675b05499fdf87ab8ff798247",
+    "mtime": 1796225847.9280095,
+    "seen": 1796226349.9345028,
+    "ast_hash": "9d71ad511fac918e960c47463ffef04c",
     "semantic_hash": ""
   },
   "src/features/furniture/furniture.test.tsx": {
@@ -594,9 +594,9 @@
     "semantic_hash": ""
   },
   "src/features/quotes/QuoteItemRow.tsx": {
-    "mtime": 1796224336.091843,
-    "seen": 1796224852.0563884,
-    "ast_hash": "6d79721b279545bb5ce534575c141a81",
+    "mtime": 1796225722.9923613,
+    "seen": 1796226349.9345546,
+    "ast_hash": "e97a37f1939a158e15658386952ea4e2",
     "semantic_hash": ""
   },
   "src/features/quotes/QuoteParts.tsx": {
@@ -864,9 +864,9 @@
     "semantic_hash": "47a691f4b9ba6a00fbbb136f2ddfeee7"
   },
   "src/model/quotes.ts": {
-    "mtime": 1796224355.3489516,
-    "seen": 1796224852.0567834,
-    "ast_hash": "a0a8af8a93c4d4a5b5d3a43abfcf361f",
+    "mtime": 1796225607.5767448,
+    "seen": 1796226349.9347012,
+    "ast_hash": "0dfa222dd6f8118f0ee9c81b4456a0fe",
     "semantic_hash": ""
   },
   "src/model/schemas.test.ts": {
@@ -966,9 +966,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1796224355.1480174,
-    "seen": 1796224852.0569198,
-    "ast_hash": "a4c91331fcf8e2f4ed2e57ef43b28a5f",
+    "mtime": 1796226334.3752747,
+    "seen": 1796226349.9348102,
+    "ast_hash": "846e64da504b08c1333d74d804fdf1d5",
     "semantic_hash": ""
   },
   "README.md": {
@@ -1071,6 +1071,30 @@
     "mtime": 1796224335.2843623,
     "seen": 1796224852.055999,
     "ast_hash": "cea5144fa00741fd8d1c277552639ef9",
+    "semantic_hash": ""
+  },
+  "src/domain/drawerGroups.test.ts": {
+    "mtime": 1796225575.9622328,
+    "seen": 1796226349.934394,
+    "ast_hash": "e29cc2c4c96d5f4ba297b21037e4572c",
+    "semantic_hash": ""
+  },
+  "src/features/furniture/DrawersSection.tsx": {
+    "mtime": 1796226065.68522,
+    "seen": 1796226349.934495,
+    "ast_hash": "5f24a3fdb78e287a183b051f1becff14",
+    "semantic_hash": ""
+  },
+  "src/features/furniture/NumInput.tsx": {
+    "mtime": 1796225768.8113077,
+    "seen": 1796226349.934505,
+    "ast_hash": "19252df8de02949623ccbe3f2851288d",
+    "semantic_hash": ""
+  },
+  "src/features/furniture/drawers.test.tsx": {
+    "mtime": 1796226065.6872528,
+    "seen": 1796226349.9345076,
+    "ast_hash": "3a4313ab4766719d4d3b8f3928645b98",
     "semantic_hash": ""
   },
   "package-lock.json": {

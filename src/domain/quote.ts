@@ -40,8 +40,12 @@ export interface ItemLike {
   drawers: {
     count: number
     slideHardwareId: string | null
-    handle?: 'tirador' | 'gola' | 'push' | 'ninguno'
+    handle?: DrawerHandleLike
     handleHardwareId?: string | null
+    /** vertical = uno sobre otro (por defecto); horizontal = uno al lado de otro. */
+    layout?: 'vertical' | 'horizontal'
+    /** Grupos de cajones distintos; si hay, mandan sobre count/guía/tirador. */
+    groups?: DrawerGroupLike[]
   }
   edgeBanding: { edgeBandingId: string | null; meters: number }
   hardware: { hardwareId: string; qty: number }[]
@@ -51,6 +55,15 @@ export interface ItemLike {
   complexityCents: number
   finalPriceCents: number | null
   accepted: boolean
+}
+
+export type DrawerHandleLike = 'tirador' | 'gola' | 'push' | 'ninguno'
+
+export interface DrawerGroupLike {
+  count: number
+  slideHardwareId: string | null
+  handle: DrawerHandleLike
+  handleHardwareId: string | null
 }
 
 export interface CatalogLike {
@@ -145,14 +158,32 @@ export function effectiveItem<T extends ItemLike>(i: T): T {
     dividers: 0,
     back: null,
     doors: { ...i.doors, count: 0, hinges: [], regulationCents: 0 },
-    drawers: { ...i.drawers, count: 0, slideHardwareId: null, handleHardwareId: null },
+    drawers: { ...i.drawers, count: 0, slideHardwareId: null, handleHardwareId: null, groups: [] },
   }
 }
 
+/**
+ * Los cajones del mueble agrupados por características. Sin grupos cargados, es
+ * un único grupo con count/guía/tirador del mueble (así funcionan los datos viejos).
+ */
+export function drawerGroups(i: Pick<ItemLike, 'drawers'>): DrawerGroupLike[] {
+  const d = i.drawers
+  if (d.groups && d.groups.length > 0) return d.groups.filter((g) => g.count > 0)
+  if (d.count <= 0) return []
+  return [{ count: d.count, slideHardwareId: d.slideHardwareId, handle: d.handle ?? 'tirador', handleHardwareId: d.handleHardwareId ?? null }]
+}
+
+/** Total de cajones del mueble (la suma de los grupos, si hay). */
+export const drawerTotal = (i: Pick<ItemLike, 'drawers'>) => drawerGroups(i).reduce((s, g) => s + g.count, 0)
+
 /** Cajones con gola (madera y mano de obra extra). */
-const golaDrawers = (i: ItemLike) => (i.drawers.handle === 'gola' ? i.drawers.count : 0)
-/** Cajones con tirador del catálogo (uno por cajón). */
-const handleDrawers = (i: ItemLike) => (i.drawers.handle === 'tirador' || i.drawers.handle === undefined ? i.drawers.count : 0)
+const golaDrawers = (i: ItemLike) => drawerGroups(i).reduce((s, g) => s + (g.handle === 'gola' ? g.count : 0), 0)
+
+/** Ancho de cada frente de cajón: el del mueble, o una parte si van uno al lado de otro. */
+const drawerWidthMm = (i: ItemLike) => {
+  const n = drawerTotal(i)
+  return i.drawers.layout === 'horizontal' && n > 0 ? i.widthMm / n : i.widthMm
+}
 
 /**
  * m² por panel (ya multiplicado por la cantidad). `golaHeightMm`: madera de frente
@@ -170,8 +201,8 @@ export function itemAreas(i: ItemLike, golaHeightMm = 0) {
       i.shelves * m2(i.widthMm, i.depthMm) +
       (i.dividers ?? 0) * m2(i.heightMm, i.depthMm)) *
     q
-  const hasFronts = i.doors.count + i.drawers.count > 0
-  const gola = golaDrawers(i) * m2(i.widthMm, golaHeightMm)
+  const hasFronts = i.doors.count + drawerTotal(i) > 0
+  const gola = golaDrawers(i) * m2(drawerWidthMm(i), golaHeightMm)
   const fronts = hasFronts ? (m2(i.widthMm, i.heightMm) + gola) * q : 0
   const back = i.back ? m2(i.widthMm, i.heightMm) * q : 0
   return { structure, fronts, back, total: structure + fronts + back }
@@ -234,13 +265,16 @@ export function computeQuote(
     const a = itemAreas(i, golaH)
     const hingeUnits = i.doors.hinges.reduce((s, h) => s + h.qty, 0)
     const otherUnits = i.hardware.reduce((s, h) => s + h.qty, 0)
-    const handleId = i.drawers.handleHardwareId ?? null
-    const handleUnits = handleId ? handleDrawers(i) : 0
+    const groups = drawerGroups(i)
+    const drawers = drawerTotal(i)
+    // Guía y tirador del catálogo, grupo por grupo (un tirador por cajón).
+    const withHandle = groups.filter((g) => g.handle === 'tirador' && g.handleHardwareId)
+    const handleUnits = withHandle.reduce((s, g) => s + g.count, 0)
     const hardwareCents =
       round(
         i.doors.hinges.reduce((s, h) => s + h.qty * price(h.hardwareId), 0) +
-          i.drawers.count * price(i.drawers.slideHardwareId) +
-          handleUnits * price(handleId) +
+          groups.reduce((s, g) => s + g.count * price(g.slideHardwareId), 0) +
+          withHandle.reduce((s, g) => s + g.count * price(g.handleHardwareId), 0) +
           i.hardware.reduce((s, h) => s + h.qty * price(h.hardwareId), 0) +
           i.linearExtras.reduce((s, h) => s + h.meters * price(h.hardwareId), 0),
       ) *
@@ -252,7 +286,7 @@ export function computeQuote(
     const laborSuggestedCents =
       round(a.total * rates.laborPerM2Cents) +
       (i.doors.count * rates.laborPerDoorCents +
-        i.drawers.count * rates.laborPerDrawerCents +
+        drawers * rates.laborPerDrawerCents +
         golaDrawers(i) * (rates.laborPerGolaCents ?? 0) +
         (hingeUnits + otherUnits + handleUnits) * rates.laborPerHardwareUnitCents) *
         q

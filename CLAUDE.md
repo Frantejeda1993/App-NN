@@ -81,7 +81,10 @@ tocaste `firestore.rules`, también `npm run test:rules` (o el CI, que corre con
   `vertical` (una sobre otra): solo cambia la vista 3D y la descripción, no el precio.
 - **Cajones** (`drawers.handle`): `tirador` (del catálogo, `handleHardwareId`, uno por cajón),
   `gola` (suma `golaHeightMm` de madera de frente y `laborPerGolaCents` de mano de obra por cajón,
-  ambas en Tarifas), `push` o `ninguno`. **Puertas**: `doors.regulationCents` = importe a mano por
+  ambas en Tarifas), `push` o `ninguno`. `drawers.layout` = `vertical` (uno sobre otro) u
+  `horizontal` (uno al lado de otro: la gola usa el ancho de cada cajón). `drawers.groups` =
+  cajones con características distintas (cantidad, guía, tirador); si hay grupos mandan ellos y
+  el total es la suma: usar siempre `drawerGroups(i)` / `drawerTotal(i)` de `src/domain/quote.ts`. **Puertas**: `doors.regulationCents` = importe a mano por
   regulación (del renglón, no × cantidad).
 - **Ganancia estimada** (`computeQuote` → `costCents` / `profitCents` y sus versiones `accepted*`):
   subtotal sin IVA − (placas + corte + cantos + herrajes). La mano de obra cuenta como ganancia.

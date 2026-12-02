@@ -1,45 +1,44 @@
 # Graph Report - App NN  (2026-12-02)
 
 ## Corpus Check
-- 172 files · ~93,735 words
+- 176 files · ~96,322 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 7 file(s) not represented in the graph (top: (none) 3, .example 1, .rules 1)
 
 ## Summary
-- 1309 nodes · 4459 edges · 55 communities (52 shown, 3 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 105 edges (avg confidence: 0.86)
+- 1337 nodes · 4555 edges · 52 communities (49 shown, 3 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 107 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `79c62414`
+- Built from commit: `441ba733`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- QuoteItemDialog.tsx
-- hooks.ts
-- generalExpenses.ts
-- dashboard.ts
 - AuthProvider.tsx
+- hooks.ts
+- main.tsx
+- dashboard.ts
+- AppShell.tsx
 - quotePdf.ts
 - package.json
 - Tests e2e (Playwright)
 - vitest
 - Escrituras de DataApi
 - FakeDataApi
-- quotes.ts
+- Step 2: data model, Firestore rules, domain module
 - Capa Firestore
 - eslint.config.js
 - Dependencias de producción
 - TS config de la app
 - Firestore data model (members, settings/workshop, clients, contacts, projects, boxes, movements, generalExpenses, catalog/*, templates, quotes, auditLog)
 - furniture3d.ts
-- .watch
+- fakeApi.ts
 - TS config de Node
-- .done
 - .seedClient
-- shopping.ts
-- Seguridad de Taller NN
+- panels.test.ts
+- firestore.rules (unica barrera de seguridad real)
 - Datos de prueba del emulador
 - domain/catalog.ts
 - QuoteEditorPage.tsx
@@ -65,35 +64,33 @@
 - Desarrollo con emuladores
 - Taller NN - guia para Claude
 - Implementation steps 1-14
-- catalog/labels.ts
 - Step 1: project base, Google login, layout, deploy
 - Tabla de protecciones (riesgo / proteccion / prueba)
-- src/domain: logica pura testeada
 - quotes.ts
 
 ## God Nodes (most connected - your core abstractions)
-1. `FakeDataApi` - 107 edges
-2. `Button()` - 65 edges
-3. `useData()` - 62 edges
-4. `formatEuros()` - 61 edges
-5. `Card()` - 56 edges
-6. `DataApi` - 56 edges
+1. `FakeDataApi` - 109 edges
+2. `Button()` - 67 edges
+3. `formatEuros()` - 63 edges
+4. `useData()` - 62 edges
+5. `DataApi` - 56 edges
+6. `Card()` - 56 edges
 7. `notifyError()` - 49 edges
-8. `vitest` - 47 edges
-9. `notifyWrite()` - 46 edges
-10. `cn()` - 46 edges
+8. `vitest` - 49 edges
+9. `Input()` - 46 edges
+10. `notifyWrite()` - 46 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `src/data: DataApi, firestoreApi, repo, hooks` --references--> `DataApi`  [AMBIGUOUS]
   CLAUDE.md → src/data/api.ts
-- `Ediciones simultaneas con contador rev` --references--> `updateWithRev()`  [INFERRED]
-  SECURITY.md → src/data/repo.ts
-- `Dinero en centimos enteros y porcentajes en puntos basicos` --references--> `allocateByWeights()`  [EXTRACTED]
-  CLAUDE.md → src/domain/percent.ts
 - `FakeDataApi debe comportarse como las reglas` --references--> `FakeDataApi`  [EXTRACTED]
   CLAUDE.md → src/test/fakeApi.ts
+- `Dinero en centimos enteros y porcentajes en puntos basicos` --references--> `allocateByWeights()`  [EXTRACTED]
+  CLAUDE.md → src/domain/percent.ts
 - `Apple Touch Icon 180x180 (iOS home-screen icon, split black/walnut N mark)` --semantically_similar_to--> `In-App Logo (faceted N: black slate and walnut wood pieces)`  [INFERRED] [semantically similar]
   public/apple-touch-icon-180x180.png → src/assets/logo.png
+- `Maskable PWA Icon 512x512 (padded safe-zone N mark)` --semantically_similar_to--> `In-App Logo (faceted N: black slate and walnut wood pieces)`  [INFERRED] [semantically similar]
+  public/maskable-icon-512x512.png → src/assets/logo.png
 
 ## Import Cycles
 - None detected.
@@ -106,123 +103,115 @@
 - **Endurecimiento del cliente estatico en GitHub Pages** — security_frame_guard, security_csp_plugin, security_safe_href, security_dev_login_guard, security_url_param_validation [INFERRED 0.75]
 - **Integridad del dinero: centimos, movimientos versionados, auditLog y reglas** — claude_money_in_cents, claude_versioned_movements, security_strict_money_movements, security_firestore_rules_barrier, src_domain_percent_allocatebyweights [INFERRED 0.85]
 
-## Communities (55 total, 3 thin omitted)
+## Communities (52 total, 3 thin omitted)
 
-### Community 0 - "QuoteItemDialog.tsx"
-Cohesion: 0.14
-Nodes (16): EdgeBanding, Hardware, Material, Furniture3D, Furniture3DView(), Geometry, hasWebGL(), EMPTY_CATALOG (+8 more)
+### Community 0 - "AuthProvider.tsx"
+Cohesion: 0.12
+Nodes (14): nacho, setup(), AuthContext, AuthContextValue, AuthProvider(), AuthState, storage, extrano (+6 more)
 
 ### Community 1 - "hooks.ts"
-Cohesion: 0.06
-Nodes (127): @hookform/resolvers, lucide-react, react, react-hook-form, react-router-dom, Button(), ButtonProps, buttonVariants (+119 more)
+Cohesion: 0.05
+Nodes (109): @hookform/resolvers, react, react-hook-form, Button(), ButtonProps, Dialog(), control, Field() (+101 more)
 
-### Community 2 - "generalExpenses.ts"
-Cohesion: 0.27
-Nodes (7): dueFixedExpenses(), FixedExpenseLike, fixedExpenseStatus(), FixedStatus, monthKey(), MovementLike, alquiler
+### Community 2 - "main.tsx"
+Cohesion: 0.20
+Nodes (10): createFirebaseAuthService(), isActiveMember(), memberKey(), MemberDoc, config, getFirebase(), missingFirebaseEnv, useEmulators (+2 more)
 
 ### Community 3 - "dashboard.ts"
 Cohesion: 0.06
-Nodes (61): Panel de la billetera, ACCEPTED, acceptedAmount(), Allocation, allocations(), collectedByProject(), CollectionRow, DashboardInput (+53 more)
+Nodes (64): settings/opening (saldos iniciales), Panel de la billetera, useBoxes(), useOpeningBalances(), ACCEPTED, acceptedAmount(), Allocation, allocations() (+56 more)
 
-### Community 4 - "AuthProvider.tsx"
-Cohesion: 0.05
-Nodes (38): react-dom@^19.2.0, react-dom, AuthContext, AuthContextValue, AuthState, storage, extrano, nacho (+30 more)
+### Community 4 - "AppShell.tsx"
+Cohesion: 0.14
+Nodes (16): useAuth(), AppShell(), UserBadge(), Brand(), Logo(), NAV_ITEMS, NavItem, TOUR_STEPS (+8 more)
 
 ### Community 5 - "quotePdf.ts"
-Cohesion: 0.20
-Nodes (16): ItemBreakdown, QuoteTotals, DescribableItem, doorsLabel(), drawersLabel(), eur(), HANDLE_TEXT, itemMeasures() (+8 more)
+Cohesion: 0.24
+Nodes (12): DescribableItem, doorsLabel(), drawersLabel(), eur(), GROUP_HANDLE_TEXT, HANDLE_TEXT, itemMeasures(), PdfRow (+4 more)
 
 ### Community 6 - "package.json"
-Cohesion: 0.11
-Nodes (19): devDependencies, firebase-tools@^15.35.0, jsdom@^31.0.0, @playwright/test@1.64.1, @testing-library/react@^16.3.3, @testing-library/user-event@^14.6.8, @types/node@^24.10.1, @types/react-dom@^19.2.3 (+11 more)
+Cohesion: 0.10
+Nodes (21): devDependencies, @firebase/rules-unit-testing@^6.0.0, @playwright/test@1.64.1, tailwindcss@^4.3.5, @testing-library/react@^16.3.3, @testing-library/user-event@^14.6.8, @types/node@^24.10.1, @types/react@^19.2.7 (+13 more)
 
 ### Community 7 - "Tests e2e (Playwright)"
 Cohesion: 0.11
 Nodes (25): deleteDoc(), DEV, euros(), fields(), headers, Json, kpi(), listDocs() (+17 more)
 
 ### Community 8 - "vitest"
-Cohesion: 0.10
-Nodes (25): firebase, @testing-library/react, @testing-library/user-event, vitest, nacho, setup(), AuthProvider(), DataProvider() (+17 more)
+Cohesion: 0.13
+Nodes (14): @testing-library/react, @testing-library/user-event, vitest, today, SHARES, today, SHARES, SHARES (+6 more)
 
 ### Community 9 - "Escrituras de DataApi"
-Cohesion: 0.05
-Nodes (21): byCreatedDesc(), byDateDesc(), byMovementDesc(), DataApi, Unsubscribe, WriteResult, EdgeBandingDataSchema, HardwareDataSchema (+13 more)
+Cohesion: 0.06
+Nodes (11): DataApi, WriteResult, HardwareDataSchema, ClientData, ContactDataSchema, ProjectData, ProjectDataSchema, UserPrefs (+3 more)
 
 ### Community 10 - "FakeDataApi"
-Cohesion: 0.08
-Nodes (9): Movement, OpeningState, ServiceRatesState, newUser(), ServiceRates, UserPrefs, WorkshopSettings, OpeningBalances (+1 more)
+Cohesion: 0.10
+Nodes (4): Movement, newUser(), WorkshopSettings, FakeDataApi
 
-### Community 11 - "quotes.ts"
-Cohesion: 0.12
-Nodes (14): AdjustmentSchema, DOOR_LAYOUTS, DoorLayout, DRAWER_HANDLES, DrawerHandle, FreeLineSchema, HardwareLineSchema, ITEM_KINDS (+6 more)
+### Community 11 - "Step 2: data model, Firestore rules, domain module"
+Cohesion: 0.50
+Nodes (4): Pure domain module src/domain/ (quote, balances, split calculations) with Vitest, Money as integer EUR cents, never floats, Step 2: data model, Firestore rules, domain module, Money in integer cents; percentages in basis points (10000 = 100%)
 
 ### Community 12 - "Capa Firestore"
-Cohesion: 0.14
-Nodes (29): createFirestoreDataApi(), onError(), StoredMovementSchema, toStored(), watchList(), addContact(), addMovementVersion(), auditOnCreate() (+21 more)
+Cohesion: 0.13
+Nodes (32): firebase, createFirestoreDataApi(), onError(), StoredMovementSchema, toStored(), watchList(), addContact(), addMovementVersion() (+24 more)
 
 ### Community 13 - "eslint.config.js"
 Cohesion: 0.15
 Nodes (12): eslint@^9.39.1, @eslint/js@^9.39.1, eslint-plugin-react-hooks@^7.0.1, eslint-plugin-react-refresh@^0.4.24, globals@^16.5.0, typescript-eslint@^8.48.0, eslint, @eslint/js (+4 more)
 
 ### Community 14 - "Dependencias de producción"
-Cohesion: 0.10
-Nodes (20): dependencies, class-variance-authority@^0.7.1, clsx@^2.1.1, firebase@^13.2.0, @fontsource/calistoga@^5.3.0, @fontsource-variable/inter@^5.3.0, @hookform/resolvers@^7.0.3, lucide-react@^1.70.0 (+12 more)
+Cohesion: 0.08
+Nodes (26): dependencies, class-variance-authority@^0.7.1, clsx@^2.1.1, firebase@^13.2.0, @fontsource/calistoga@^5.3.0, @fontsource-variable/inter@^5.3.0, @hookform/resolvers@^7.0.3, lucide-react@^1.70.0 (+18 more)
 
 ### Community 15 - "TS config de la app"
 Cohesion: 0.08
 Nodes (23): compilerOptions, allowImportingTsExtensions, baseUrl, erasableSyntaxOnly, jsx, lib, module, moduleDetection (+15 more)
 
 ### Community 16 - "Firestore data model (members, settings/workshop, clients, contacts, projects, boxes, movements, generalExpenses, catalog/*, templates, quotes, auditLog)"
-Cohesion: 0.14
-Nodes (18): Catalog (materials, edgeBanding, hardware, services) with supplier and link, Contact alerts (nextContactAt overdue / N days) + WhatsApp button, Pure domain module src/domain/ (quote, balances, split calculations) with Vitest, Excel features incorporated (15 items: pending payments, waste factor, shopping list, shared purchases, multiplier...), Firestore data model (members, settings/workshop, clients, contacts, projects, boxes, movements, generalExpenses, catalog/*, templates, quotes, auditLog), Money as integer EUR cents, never floats, Money flow: sent/accepted quotes as future income, cobro into boxes, movements collection (cobro, gasto_proyecto, gasto_general, retiro, aporte, transferencia, reintegro) (+10 more)
+Cohesion: 0.17
+Nodes (16): Catalog (materials, edgeBanding, hardware, services) with supplier and link, Contact alerts (nextContactAt overdue / N days) + WhatsApp button, Excel features incorporated (15 items: pending payments, waste factor, shopping list, shared purchases, multiplier...), Goal: replace Excel 'Calculo muebles presupuesto.xlsx' for 2-3 partners, Firestore data model (members, settings/workshop, clients, contacts, projects, boxes, movements, generalExpenses, catalog/*, templates, quotes, auditLog), Money flow: sent/accepted quotes as future income, cobro into boxes, movements collection (cobro, gasto_proyecto, gasto_general, retiro, aporte, transferencia, reintegro), Out-of-pocket expense (pagadoPor) settled by reintegro (+8 more)
 
 ### Community 17 - "furniture3d.ts"
-Cohesion: 0.09
-Nodes (25): @react-three/drei@10.7.9, @react-three/fiber@9.8.1, three@0.186.1, @react-three/drei, @react-three/fiber, three, Box3, COLORS (+17 more)
-
-### Community 18 - ".watch"
 Cohesion: 0.11
-Nodes (10): AuditEntry, Box, byName(), Client, Contact, GeneralExpense, Project, Quote (+2 more)
+Nodes (22): three@0.186.1, three, Box3, COLORS, furnitureBoxes(), ItemGeometry, LaidOutItem, layoutItems() (+14 more)
+
+### Community 18 - "fakeApi.ts"
+Cohesion: 0.07
+Nodes (30): AuditEntry, Box, byCreatedDesc(), byDateDesc(), byMovementDesc(), byName(), Client, Contact (+22 more)
 
 ### Community 19 - "TS config de Node"
 Cohesion: 0.10
 Nodes (19): compilerOptions, allowImportingTsExtensions, erasableSyntaxOnly, lib, module, moduleDetection, moduleResolution, noEmit (+11 more)
 
-### Community 20 - ".done"
-Cohesion: 0.17
-Nodes (3): DistributionInput, ClientData, ProjectData
-
 ### Community 21 - ".seedClient"
-Cohesion: 0.16
-Nodes (10): withAdmin(), seedExpenses(), seedProject(), seed(), seed(), seed(), seed(), seed() (+2 more)
+Cohesion: 0.12
+Nodes (16): addDays(), withAdmin(), seedExpenses(), SHARES, today, seedProject(), seed(), seed() (+8 more)
 
-### Community 22 - "shopping.ts"
-Cohesion: 0.11
-Nodes (15): catalog, rates, formatQty(), KIND_ORDER, NO_SUPPLIER, orderText(), ShoppingCatalog, ShoppingGroup (+7 more)
-
-### Community 23 - "Seguridad de Taller NN"
-Cohesion: 0.18
-Nodes (8): src/data: DataApi, firestoreApi, repo, hooks, firestore.rules (unica barrera de seguridad real), src/model: esquemas zod (COLLECTIONS, SETTINGS_DOCS), Checklist de la consola Firebase/Google Cloud, Vigilancia en vivo del socio desactivado (cierra sesion y borra cache), Acceso: Google con email verificado + members/{email} active, safeHref: solo enlaces http(s) en catalogo, Seguridad de Taller NN
+### Community 23 - "firestore.rules (unica barrera de seguridad real)"
+Cohesion: 0.20
+Nodes (8): src/data: DataApi, firestoreApi, repo, hooks, src/domain: logica pura testeada, src/features/<area> y src/components/ui, firestore.rules (unica barrera de seguridad real), src/model: esquemas zod (COLLECTIONS, SETTINGS_DOCS), Stack: React 19 + TS + Vite + Tailwind + zod + Firebase (Spark) + PWA + GitHub Pages, Checklist de la consola Firebase/Google Cloud, safeHref: solo enlaces http(s) en catalogo
 
 ### Community 24 - "Datos de prueba del emulador"
 Cohesion: 0.20
 Nodes (12): audit, fields(), geShares, headers, iso(), movement(), mvBase, pad() (+4 more)
 
 ### Community 25 - "domain/catalog.ts"
-Cohesion: 0.14
-Nodes (17): CatalogSeed, DB_MATERIALS, DEFAULT_SHEET, EXCEL_TEMPLATE_NAMES, EXCEL_TEMPLATES, excelSeed(), excelTemplates(), extra (+9 more)
+Cohesion: 0.11
+Nodes (17): ServiceRatesState, CatalogSeed, DB_MATERIALS, DEFAULT_SHEET, EXCEL_TEMPLATE_NAMES, EXCEL_TEMPLATES, excelSeed(), extra (+9 more)
 
 ### Community 26 - "QuoteEditorPage.tsx"
-Cohesion: 0.16
-Nodes (25): Dialog(), Template, applyStatus(), canTransition(), fallbackAcceptedQuote(), isAcceptedStatus(), itemFromTemplate(), newLocalId() (+17 more)
+Cohesion: 0.12
+Nodes (33): ItemBreakdown, applyStatus(), canTransition(), fallbackAcceptedQuote(), isAcceptedStatus(), itemFromTemplate(), newLocalId(), newQuoteInput() (+25 more)
 
 ### Community 27 - "Disparadores del deploy"
 Cohesion: 0.17
 Nodes (11): concurrency, cancel-in-progress, group, name, on, pull_request, push, workflow_dispatch (+3 more)
 
 ### Community 28 - "quote.ts"
-Cohesion: 0.10
-Nodes (20): catalog, rates, CatalogLike, computeQuote(), effectiveItem(), golaDrawers(), handleDrawers(), itemAreas() (+12 more)
+Cohesion: 0.08
+Nodes (33): breakdown(), catalog, rates, catalog, rates, CatalogLike, computeQuote(), DrawerGroupLike (+25 more)
 
 ### Community 29 - "Build con Vite y PWA"
 Cohesion: 0.17
@@ -233,16 +222,16 @@ Cohesion: 0.17
 Nodes (12): scripts, build, coverage, dev, dev:emulators, lint, preview, test (+4 more)
 
 ### Community 31 - "package.json"
-Cohesion: 0.12
-Nodes (15): @firebase/rules-unit-testing@^6.0.0, tailwindcss@^4.3.5, @testing-library/jest-dom@^7.0.1, @types/react@^19.2.7, @grpc/grpc-js, name, overrides, @firebase/firestore (+7 more)
+Cohesion: 0.14
+Nodes (13): firebase-tools@^15.35.0, jsdom@^31.0.0, @testing-library/jest-dom@^7.0.1, @grpc/grpc-js, name, overrides, @firebase/firestore, private (+5 more)
 
 ### Community 32 - ".seedQuote"
-Cohesion: 0.32
-Nodes (5): seedCatalog(), openBlank(), quoteSetup(), setup(), setup()
+Cohesion: 0.25
+Nodes (6): seedCatalog(), openBlank(), openBlank(), quoteSetup(), setup(), setup()
 
 ### Community 33 - "pdf.ts"
-Cohesion: 0.25
-Nodes (4): QuotePdfModel, INK, MUTED, WALNUT
+Cohesion: 0.13
+Nodes (9): QuotePdfModel, catalog, client, model(), rates, workshop, INK, MUTED (+1 more)
 
 ### Community 34 - "Jobs del CI"
 Cohesion: 0.20
@@ -253,8 +242,8 @@ Cohesion: 0.20
 Nodes (10): environment, if, needs, permissions, runs-on, name, url, deploy (+2 more)
 
 ### Community 36 - "hooks.ts"
-Cohesion: 0.09
-Nodes (80): AppRoutes(), Badge(), Loading(), SettingsState, useData(), useLive(), none(), useAllMembers() (+72 more)
+Cohesion: 0.06
+Nodes (122): lucide-react, react-router-dom, AppRoutes(), buttonVariants, Badge(), Card(), Loading(), SettingsState (+114 more)
 
 ### Community 37 - "Pasos del CI"
 Cohesion: 0.31
@@ -281,74 +270,70 @@ Cohesion: 0.52
 Nodes (7): App-NN Brand Mark (geometric N, black slate + walnut wood on cream), Apple Touch Icon 180x180 (iOS home-screen icon, split black/walnut N mark), Maskable PWA Icon 512x512 (padded safe-zone N mark), PWA Install Icon 192x192 (split black/walnut N mark), PWA Install Icon 512x512 (split black/walnut N mark), PWA Icon 64x64 (small favicon-size N mark), In-App Logo (faceted N: black slate and walnut wood pieces)
 
 ### Community 43 - "Plan: carpentry workshop management app"
-Cohesion: 0.40
-Nodes (5): Goal: replace Excel 'Calculo muebles presupuesto.xlsx' for 2-3 partners, Plan: carpentry workshop management app, index.html SPA entry (root div, loads /src/main.tsx), Taller NN (carpentry workshop management app), Stack: React + TypeScript + Vite, Tailwind, Firebase Spark, GitHub Pages
+Cohesion: 0.67
+Nodes (3): index.html SPA entry (root div, loads /src/main.tsx), Taller NN (carpentry workshop management app), Stack: React + TypeScript + Vite, Tailwind, Firebase Spark, GitHub Pages
 
 ### Community 44 - "firestore.rules as the only real security barrier"
-Cohesion: 0.20
-Nodes (7): settings/opening (saldos iniciales), Audit fields + auditLog + movement soft delete, Movement soft delete + versioning with auditLog/{id}_v{n} and conflict detection, Quotes: only drafts deletable; sent cannot return to draft, Server-set audit fields createdBy/createdAt/updatedBy/updatedAt, Client-side zod validation (src/model), App Check + reCAPTCHA v3 (pendiente opcional)
+Cohesion: 0.22
+Nodes (6): Audit fields + auditLog + movement soft delete, Movement soft delete + versioning with auditLog/{id}_v{n} and conflict detection, Quotes: only drafts deletable; sent cannot return to draft, Server-set audit fields createdBy/createdAt/updatedBy/updatedAt, Client-side zod validation (src/model), App Check + reCAPTCHA v3 (pendiente opcional)
 
 ### Community 45 - "TS config raíz"
 Cohesion: 0.33
 Nodes (5): compilerOptions, baseUrl, paths, files, references
 
 ### Community 47 - "Taller NN - guia para Claude"
-Cohesion: 0.22
-Nodes (8): Comandos npm (dev, test, test:rules, test:e2e, lint, typecheck, build), CI/CD a GitHub Pages en push a main, Excel Calculo muebles presupuesto.xlsx, Taller NN app (gestion de taller de carpinteria), Taller NN - guia para Claude, Stack: React 19 + TS + Vite + Tailwind + zod + Firebase (Spark) + PWA + GitHub Pages, Acciones del CI fijadas por SHA + Dependabot, Suites de prueba (unit, rules, e2e) en CI
+Cohesion: 0.27
+Nodes (6): Comandos npm (dev, test, test:rules, test:e2e, lint, typecheck, build), CI/CD a GitHub Pages en push a main, Taller NN - guia para Claude, Acciones del CI fijadas por SHA + Dependabot, Seguridad de Taller NN, Suites de prueba (unit, rules, e2e) en CI
 
 ### Community 48 - "Implementation steps 1-14"
 Cohesion: 0.24
 Nodes (10): 3D furniture viewer (three + @react-three/fiber, later phase), Per-furniture cost calculation (m2 structure/doors/back x price x waste factor + cutting + hardware), Quote item (furniture): dimensions, materials, doors, drawers, hardware, manual labor, geometry for 3D, Implementation steps 1-14, PDF generation in browser with @react-pdf/renderer, Step 10: quote PDF, Step 12: Playwright e2e of main flow (login to wallet), Step 13: security audit of Firestore rules and login (+2 more)
-
-### Community 50 - "catalog/labels.ts"
-Cohesion: 0.40
-Nodes (4): HARDWARE_KIND_LABELS, HARDWARE_UNIT_LABELS, HARDWARE_KINDS, HARDWARE_UNITS
 
 ### Community 51 - "Step 1: project base, Google login, layout, deploy"
 Cohesion: 0.29
 Nodes (7): React Router HashRouter, Firestore persistentLocalCache (basic offline support), Step 1: project base, Google login, layout, deploy, CI/CD: push to main runs lint, typecheck, tests, rules tests then deploys to GitHub Pages, members/{email} whitelist (lowercase id, active: true), Offline support: installable PWA + Firestore local cache, One-time setup (Firebase Auth, members collection, rules deploy, GitHub variables, Pages)
 
 ### Community 52 - "Tabla de protecciones (riesgo / proteccion / prueba)"
-Cohesion: 0.33
-Nodes (7): Content-Security-Policy por <meta> (cspPlugin), npm audit --omit=dev (grpc-js forzado), Login falso de desarrollo solo con import.meta.env.DEV, frameGuard: no arranca dentro de un marco (clickjacking), Tabla de protecciones (riesgo / proteccion / prueba), Parametros de URL acotados (MovementNewPage), userPrefs aisladas por socio
+Cohesion: 0.18
+Nodes (11): Excel Calculo muebles presupuesto.xlsx, Taller NN app (gestion de taller de carpinteria), Content-Security-Policy por <meta> (cspPlugin), npm audit --omit=dev (grpc-js forzado), Login falso de desarrollo solo con import.meta.env.DEV, frameGuard: no arranca dentro de un marco (clickjacking), Vigilancia en vivo del socio desactivado (cierra sesion y borra cache), Acceso: Google con email verificado + members/{email} active (+3 more)
 
 ### Community 54 - "quotes.ts"
-Cohesion: 0.08
-Nodes (41): zod, AUDIT_ACTIONS, AuditLog, AuditLogSchema, supplierFields, AuditFields, AuditFieldsSchema, bpSchema (+33 more)
+Cohesion: 0.05
+Nodes (57): zod, AUDIT_ACTIONS, AuditLog, AuditLogSchema, ServiceRatesSchema, supplierFields, AuditFields, AuditFieldsSchema (+49 more)
 
 ## Ambiguous Edges - Review These
 - `DataApi` → `src/data: DataApi, firestoreApi, repo, hooks`  [AMBIGUOUS]
   CLAUDE.md · relation: references
+- `cspPlugin()` → `Content-Security-Policy por <meta> (cspPlugin)`  [AMBIGUOUS]
+  SECURITY.md · relation: references
 - `dashboard.ts` → `Panel de la billetera`  [AMBIGUOUS]
   CLAUDE.md · relation: references
 - `firebase.ts` → `Login falso de desarrollo solo con import.meta.env.DEV`  [AMBIGUOUS]
   SECURITY.md · relation: references
-- `cspPlugin()` → `Content-Security-Policy por <meta> (cspPlugin)`  [AMBIGUOUS]
-  SECURITY.md · relation: references
 
 ## Knowledge Gaps
-- **16 isolated node(s):** `index.html SPA entry (root div, loads /src/main.tsx)`, `Contact alerts (nextContactAt overdue / N days) + WhatsApp button`, `Quote totals: accepted items + free lines + justified adjustments; optional VAT`, `Money in integer cents; percentages in basis points (10000 = 100%)`, `Quotes: only drafts deletable; sent cannot return to draft` (+11 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 381 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **16 isolated node(s):** `Contact alerts (nextContactAt overdue / N days) + WhatsApp button`, `Quote totals: accepted items + free lines + justified adjustments; optional VAT`, `Money in integer cents; percentages in basis points (10000 = 100%)`, `index.html SPA entry (root div, loads /src/main.tsx)`, `Quotes: only drafts deletable; sent cannot return to draft` (+11 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 397 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **3 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `vitest` connect `vitest` to `QuoteItemDialog.tsx`, `hooks.ts`, `generalExpenses.ts`, `dashboard.ts`, `AuthProvider.tsx`, `hooks.ts`, `package.json`, `Tests e2e (Playwright)`, `Capa Firestore`, `furniture3d.ts`, `.seedClient`, `shopping.ts`, `quotes.ts`, `domain/catalog.ts`, `QuoteEditorPage.tsx`, `quote.ts`, `Build con Vite y PWA`, `package.json`?**
-  _High betweenness centrality (0.133) - this node is a cross-community bridge._
-- **What connects `index.html SPA entry (root div, loads /src/main.tsx)`, `Contact alerts (nextContactAt overdue / N days) + WhatsApp button`, `Quote totals: accepted items + free lines + justified adjustments; optional VAT` to the rest of the system?**
+- **Why does `vitest` connect `vitest` to `AuthProvider.tsx`, `hooks.ts`, `main.tsx`, `dashboard.ts`, `package.json`, `Tests e2e (Playwright)`, `Capa Firestore`, `furniture3d.ts`, `.seedClient`, `panels.test.ts`, `domain/catalog.ts`, `QuoteEditorPage.tsx`, `quote.ts`, `Build con Vite y PWA`, `package.json`, `.seedQuote`, `pdf.ts`, `hooks.ts`, `quotes.ts`?**
+  _High betweenness centrality (0.086) - this node is a cross-community bridge._
+- **What connects `Contact alerts (nextContactAt overdue / N days) + WhatsApp button`, `Quote totals: accepted items + free lines + justified adjustments; optional VAT`, `Money in integer cents; percentages in basis points (10000 = 100%)` to the rest of the system?**
   _16 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `QuoteItemDialog.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.1380952380952381 - nodes in this community are weakly interconnected._
-- **Why does `FakeDataApi` connect `FakeDataApi` to `.seedQuote`, `hooks.ts`, `vitest`, `Escrituras de DataApi`, `.watch`, `.done`, `.seedClient`, `Seguridad de Taller NN`?**
-  _High betweenness centrality (0.084) - this node is a cross-community bridge._
+- **Should `AuthProvider.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.11965811965811966 - nodes in this community are weakly interconnected._
+- **Why does `FakeDataApi` connect `FakeDataApi` to `AuthProvider.tsx`, `.seedQuote`, `hooks.ts`, `vitest`, `Escrituras de DataApi`, `fakeApi.ts`, `.seedClient`, `firestore.rules (unica barrera de seguridad real)`, `domain/catalog.ts`?**
+  _High betweenness centrality (0.077) - this node is a cross-community bridge._
 - **Should `hooks.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.05945252352437981 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.050244730796124265 - nodes in this community are weakly interconnected._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._
 
 - **What is the exact relationship between `DataApi` and `src/data: DataApi, firestoreApi, repo, hooks`?**
   _Edge tagged AMBIGUOUS (relation: references) - confidence is low._
-- **What is the exact relationship between `dashboard.ts` and `Panel de la billetera`?**
+- **What is the exact relationship between `cspPlugin()` and `Content-Security-Policy por <meta> (cspPlugin)`?**
   _Edge tagged AMBIGUOUS (relation: references) - confidence is low._
