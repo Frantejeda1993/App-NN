@@ -3,7 +3,7 @@
  * (así se prueba). Los motivos de los ajustes son internos: el cliente solo ve
  * una línea neta ("Descuento" o "Ajustes").
  */
-import type { QuoteData } from '@/model'
+import type { FurnitureItem, QuoteData } from '@/model'
 import { formatDateEs } from './dates'
 import { formatEuros } from './money'
 import { formatPercent } from './percent'
@@ -64,18 +64,22 @@ export function quotePdfModel({
 
   const rows: PdfRow[] = quote.items.map((i, idx) => {
     const material = i.structure.materialId ? catalog.materials.get(i.structure.materialId)?.name : undefined
-    const detail = [
-      material,
-      i.doors.count > 0 && plural(i.doors.count, 'puerta', 'puertas'),
-      i.drawers.count > 0 && plural(i.drawers.count, 'cajón', 'cajones'),
-      i.shelves > 0 && plural(i.shelves, 'estante', 'estantes'),
-    ]
+    const detail = (
+      i.kind === 'tabla'
+        ? ['Tabla', material]
+        : [
+            material,
+            doorsLabel(i),
+            i.drawers.count > 0 && plural(i.drawers.count, 'cajón', 'cajones'),
+            i.shelves > 0 && plural(i.shelves, 'estante', 'estantes'),
+          ]
+    )
       .filter(Boolean)
       .join(' · ')
     return {
       description: i.name,
       detail,
-      measures: `${i.widthMm} × ${i.heightMm} × ${i.depthMm}`,
+      measures: itemMeasures(i),
       qty: String(i.quantity),
       amount: eur(totals.items[idx]?.totalCents ?? 0),
       excluded: showExcluded && !i.accepted,
@@ -121,4 +125,20 @@ export function pdfFileName(quote: { title: string; version: number }, clientNam
   const clean = (s: string) => s.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim()
   const parts = ['Presupuesto', clientName && clean(clientName), `${clean(quote.title)}${quote.version > 1 ? ` v${quote.version}` : ''}`]
   return `${parts.filter(Boolean).join(' - ')}.pdf`
+}
+
+type DescribableItem = Pick<FurnitureItem, 'kind' | 'widthMm' | 'heightMm' | 'depthMm' | 'structure' | 'doors'>
+
+/** Medidas para mostrar: mueble "ancho × alto × prof."; tabla "largo × ancho · espesor mm". */
+export function itemMeasures(i: DescribableItem): string {
+  return i.kind === 'tabla'
+    ? `${i.widthMm} × ${i.heightMm} · ${i.structure.thicknessMm} mm`
+    : `${i.widthMm} × ${i.heightMm} × ${i.depthMm}`
+}
+
+/** "2 puertas" o "2 puertas (una sobre otra)"; vacío si no tiene. */
+export function doorsLabel(i: Pick<FurnitureItem, 'doors'>): string {
+  if (i.doors.count === 0) return ''
+  const base = plural(i.doors.count, 'puerta', 'puertas')
+  return i.doors.layout === 'vertical' && i.doors.count > 1 ? `${base} (una sobre otra)` : base
 }

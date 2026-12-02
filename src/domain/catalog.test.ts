@@ -70,7 +70,7 @@ describe('plantillas del Excel', () => {
     expect(bajo.item).toMatchObject({ widthMm: 600, heightMm: 800, depthMm: 580, shelves: 1 })
     expect(bajo.item.structure.materialId).toBe(idOf(materials, 'Melamina Blanca 19mm'))
     expect(bajo.item.back?.materialId).toBe(idOf(materials, 'Trasera / MDF 3mm'))
-    expect(bajo.item.doors).toEqual({ count: 2, hinges: [{ hardwareId: idOf(hardware, '110°'), qty: 4 }] })
+    expect(bajo.item.doors).toEqual({ count: 2, layout: 'horizontal', hinges: [{ hardwareId: idOf(hardware, '110°'), qty: 4 }] })
   })
 
   it('elige la guía según la profundidad', () => {

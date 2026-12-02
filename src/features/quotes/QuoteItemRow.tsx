@@ -2,6 +2,7 @@ import { Box, Copy, Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatEuros } from '@/domain/money'
 import type { ItemBreakdown } from '@/domain/quote'
+import { doorsLabel, itemMeasures } from '@/domain/quotePdf'
 import type { FurnitureItem } from '@/model'
 import { Breakdown } from './QuoteParts'
 
@@ -59,9 +60,11 @@ export function QuoteItemRow({
               {!it.accepted && !isDraft && <span className="ml-2 text-xs text-muted-foreground">(no aceptado)</span>}
             </p>
             <p className="text-xs text-muted-foreground">
-              {it.widthMm} × {it.heightMm} × {it.depthMm} mm
-              {it.doors.count > 0 && ` · ${plural(it.doors.count, 'puerta', 'puertas')}`}
-              {it.drawers.count > 0 && ` · ${plural(it.drawers.count, 'cajón', 'cajones')}`}
+              {it.kind === 'tabla' ? 'Tabla · ' : ''}
+              {itemMeasures(it)}
+              {it.kind !== 'tabla' && ' mm'}
+              {it.kind !== 'tabla' && it.doors.count > 0 && ` · ${doorsLabel(it)}`}
+              {it.kind !== 'tabla' && it.drawers.count > 0 && ` · ${plural(it.drawers.count, 'cajón', 'cajones')}`}
             </p>
           </button>
         </div>

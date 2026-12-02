@@ -40,9 +40,11 @@ export function Dialog({
     const previous = document.activeElement as HTMLElement | null
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    // Foco en el primer campo del formulario; si no hay, en lo primero enfocable (nunca en la ✕).
+    // Foco en el campo marcado con data-autofocus; si no, en el primer campo del
+    // formulario; si no hay, en lo primero enfocable (nunca en la ✕).
     const body = panel.current?.querySelector<HTMLElement>('[data-dialog-body]')
     const first =
+      body?.querySelector<HTMLElement>('[data-autofocus]:not([disabled])') ??
       body?.querySelector<HTMLElement>('input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])') ??
       body?.querySelector<HTMLElement>(FOCUSABLE) ??
       panel.current

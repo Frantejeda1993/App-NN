@@ -37,30 +37,31 @@ export function QuoteItemDialog({
   const [tab, setTab] = useState<Tab>('datos')
   const viewItems = useMemo(() => (edit ? [{ key: 'edit', item: edit.item }] : []), [edit])
   const isNew = edit?.itemId === null
+  const noun = edit?.item.kind === 'tabla' ? 'tabla' : 'mueble'
 
   return (
     <Dialog
       open={edit !== null}
       onClose={onClose}
-      title={isNew ? 'Nuevo mueble' : `Editar mueble${edit?.item.name ? `: ${edit.item.name}` : ''}`}
+      title={isNew ? (noun === 'tabla' ? 'Nueva tabla' : 'Nuevo mueble') : `Editar ${noun}${edit?.item.name ? `: ${edit.item.name}` : ''}`}
       footer={
         edit && (
           <div className="flex flex-col gap-2">
             {Object.keys(edit.errors).length > 0 && (
               <p role="alert" className="text-sm text-destructive">
-                Revisá los datos del mueble: {Object.values(edit.errors).join(' · ')}
+                Revisá los datos {noun === 'tabla' ? 'de la tabla' : 'del mueble'}: {Object.values(edit.errors).join(' · ')}
               </p>
             )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm">
-                Precio del mueble: <strong className="tabular-nums">{formatEuros(preview?.totalCents ?? 0)}</strong>
+                Precio {noun === 'tabla' ? 'de la tabla' : 'del mueble'}: <strong className="tabular-nums">{formatEuros(preview?.totalCents ?? 0)}</strong>
               </p>
               <div className="flex gap-2">
                 <Button variant="outline" onClick={onClose}>
                   Cancelar
                 </Button>
                 <Button type="submit" form="qi-form">
-                  {isNew ? 'Agregar mueble' : 'Guardar mueble'}
+                  {isNew ? `Agregar ${noun}` : `Guardar ${noun}`}
                 </Button>
               </div>
             </div>
@@ -70,7 +71,7 @@ export function QuoteItemDialog({
     >
       {edit && (
         <>
-          <div role="tablist" aria-label="Vista del mueble" className="mb-4 flex gap-1">
+          <div role="tablist" aria-label={`Vista ${noun === 'tabla' ? 'de la tabla' : 'del mueble'}`} className="mb-4 flex gap-1">
             {TABS.map((t) => (
               <button
                 key={t.key}

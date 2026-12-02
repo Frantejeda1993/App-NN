@@ -25,8 +25,18 @@ const PanelSchema = z.object({
  * Un mueble del presupuesto (y de las plantillas). Guarda todo lo necesario para
  * calcular el precio y dibujarlo en 3D: medidas exteriores, divisiones, frentes.
  */
+/** Mueble (cuerpo con frentes) o tabla suelta (una pieza: largo × ancho × espesor). */
+export const ITEM_KINDS = ['mueble', 'tabla'] as const
+export type ItemKind = (typeof ITEM_KINDS)[number]
+
+/** Cómo se reparten las puertas en el frente: una al lado de otra o una sobre otra. */
+export const DOOR_LAYOUTS = ['horizontal', 'vertical'] as const
+export type DoorLayout = (typeof DOOR_LAYOUTS)[number]
+
 export const FurnitureItemSchema = z.object({
   id: idSchema,
+  /** En una tabla: ancho = largo, alto = ancho, espesor = el de `structure`; la profundidad no se usa. */
+  kind: z.enum(ITEM_KINDS).default('mueble'),
   name: nameSchema,
   quantity: z.number().int().min(1).max(1000).default(1),
   widthMm: mmSchema,
@@ -41,10 +51,12 @@ export const FurnitureItemSchema = z.object({
   doors: z
     .object({
       count: qtySchema.default(0),
+      /** horizontal = una al lado de otra; vertical = una sobre otra. */
+      layout: z.enum(DOOR_LAYOUTS).default('horizontal'),
       /** Bisagras (puede haber dos tipos, como en el Excel). */
       hinges: z.array(HardwareLineSchema).max(10).default([]),
     })
-    .default({ count: 0, hinges: [] }),
+    .default({ count: 0, layout: 'horizontal', hinges: [] }),
   drawers: z
     .object({
       count: qtySchema.default(0),

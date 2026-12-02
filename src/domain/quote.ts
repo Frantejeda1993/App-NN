@@ -23,6 +23,8 @@ interface PanelLike {
 
 export interface ItemLike {
   id: string
+  /** 'tabla' = pieza suelta (largo × ancho del material de estructura); falta = mueble. */
+  kind?: 'mueble' | 'tabla'
   name: string
   quantity: number
   widthMm: number
@@ -113,9 +115,29 @@ const m2 = (a: number, b: number) => (a * b) / 1_000_000
 /** Redondeo simétrico (lejos de 0): −2,5 → −3 igual que 2,5 → 3. */
 const round = (x: number) => (x === 0 ? 0 : Math.sign(x) * Math.round(Math.abs(x)))
 
+/**
+ * Una tabla es una sola pieza: nunca cuenta puertas, cajones, estantes,
+ * divisiones ni trasera (aunque hayan quedado cargados de cuando era un mueble).
+ */
+export function effectiveItem<T extends ItemLike>(i: T): T {
+  if (i.kind !== 'tabla') return i
+  return {
+    ...i,
+    shelves: 0,
+    dividers: 0,
+    back: null,
+    doors: { ...i.doors, count: 0, hinges: [] },
+    drawers: { ...i.drawers, count: 0, slideHardwareId: null },
+  }
+}
+
 /** m² por panel (ya multiplicado por la cantidad). */
 export function itemAreas(i: ItemLike) {
   const q = i.quantity
+  if (i.kind === 'tabla') {
+    const structure = m2(i.widthMm, i.heightMm) * q
+    return { structure, fronts: 0, back: 0, total: structure }
+  }
   const structure =
     (2 * m2(i.heightMm, i.depthMm) +
       2 * m2(i.widthMm, i.depthMm) +
@@ -139,9 +161,10 @@ export function computeQuote(
   catalog: CatalogLike,
   rates: RatesLike,
 ): QuoteTotals {
+  const quoteItems = quote.items.map(effectiveItem)
   // 1) m² con desperdicio por material y por mueble.
   const byMaterial = new Map<string, Record<string, number>>()
-  for (const item of quote.items) {
+  for (const item of quoteItems) {
     const a = itemAreas(item)
     const parts: [PanelLike | null, number][] = [
       [item.structure, a.structure],
@@ -178,7 +201,7 @@ export function computeQuote(
 
   // 3) Resto del desglose por mueble.
   const price = (id: string | null) => (id ? (catalog.hardware.get(id)?.priceCents ?? 0) : 0)
-  const items: ItemBreakdown[] = quote.items.map((i) => {
+  const items: ItemBreakdown[] = quoteItems.map((i) => {
     const q = i.quantity
     const a = itemAreas(i)
     const hingeUnits = i.doors.hinges.reduce((s, h) => s + h.qty, 0)

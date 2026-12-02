@@ -9,7 +9,7 @@ const Furniture3D = lazy(() => import('./Furniture3D'))
 
 type Geometry = Pick<
   FurnitureItem,
-  'widthMm' | 'heightMm' | 'depthMm' | 'shelves' | 'dividers' | 'structure' | 'back' | 'fronts' | 'doors' | 'drawers'
+  'kind' | 'widthMm' | 'heightMm' | 'depthMm' | 'shelves' | 'dividers' | 'structure' | 'back' | 'fronts' | 'doors' | 'drawers'
 >
 
 /** ¿Puede este navegador dibujar 3D? (se consulta una sola vez). */

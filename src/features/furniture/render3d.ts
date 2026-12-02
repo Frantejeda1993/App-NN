@@ -7,7 +7,7 @@ import type { FurnitureItem } from '@/model'
 
 type Geometry = Pick<
   FurnitureItem,
-  'widthMm' | 'heightMm' | 'depthMm' | 'shelves' | 'dividers' | 'structure' | 'back' | 'fronts' | 'doors' | 'drawers'
+  'kind' | 'widthMm' | 'heightMm' | 'depthMm' | 'shelves' | 'dividers' | 'structure' | 'back' | 'fronts' | 'doors' | 'drawers'
 >
 
 export async function renderFurniturePng(

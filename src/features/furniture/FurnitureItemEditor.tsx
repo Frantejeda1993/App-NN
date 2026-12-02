@@ -49,6 +49,31 @@ export function FurnitureItemEditor({
   const perMeter = hw((h) => h.unit === 'ml', value.linearExtras.map((h) => h.hardwareId))
   const others = hw((h) => h.unit !== 'ml' && h.kind !== 'bisagra', value.hardware.map((h) => h.hardwareId))
   const edges = catalog.edgeBanding.filter((e) => e.active || e.id === value.edgeBanding.edgeBandingId)
+  const isPanel = value.kind === 'tabla'
+
+  /** Pasar a tabla deja una sola pieza: sin puertas, cajones, estantes, divisiones ni trasera. */
+  const setKind = (kind: FurnitureDraft['kind']) => {
+    if (kind === value.kind) return
+    // De tabla a mueble: la profundidad era el espesor; vuelve a medidas de mueble y con trasera.
+    if (kind === 'mueble') {
+      return onChange({
+        ...value,
+        kind,
+        depthMm: value.depthMm < 100 ? 560 : value.depthMm,
+        back: value.back ?? { materialId: null, thicknessMm: 3 },
+      })
+    }
+    onChange({
+      ...value,
+      kind,
+      depthMm: value.structure.thicknessMm,
+      shelves: 0,
+      dividers: 0,
+      back: null,
+      doors: { ...value.doors, count: 0, hinges: [] },
+      drawers: { ...value.drawers, count: 0, slideHardwareId: null },
+    })
+  }
 
   const materialSelect = (key: 'structure' | 'fronts' | 'back', label: string) => {
     const panel = value[key]
@@ -85,10 +110,65 @@ export function FurnitureItemEditor({
 
   return (
     <div className="flex flex-col gap-5">
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-sm font-semibold">Tipo</legend>
+        <div role="radiogroup" aria-label="Tipo" className="inline-flex w-fit rounded-lg border border-input bg-muted p-1">
+          {(
+            [
+              ['mueble', 'Mueble'],
+              ['tabla', 'Tabla suelta'],
+            ] as const
+          ).map(([k, label]) => (
+            <label
+              key={k}
+              className={
+                value.kind === k
+                  ? 'rounded-md bg-card px-3 py-1.5 text-sm font-medium text-foreground shadow-xs'
+                  : 'rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground'
+              }
+            >
+              <input type="radio" name={id('kind')} className="sr-only" checked={value.kind === k} onChange={() => setKind(k)} />
+              {label}
+            </label>
+          ))}
+        </div>
+        {isPanel && (
+          <p className="text-xs text-muted-foreground">
+            Una pieza de un material y espesor (tapa, estante suelto, panel). Cuenta placas enteras, corte, canto y mano de obra por m².
+          </p>
+        )}
+      </fieldset>
+
+      {isPanel && (
+        <>
+          <Section title="Medidas">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <Field id={id('name')} label="Nombre de la tabla *" error={errors.name} className="sm:col-span-2 lg:col-span-3">
+                <Input id={id('name')} data-autofocus value={value.name} onChange={(e) => set('name', e.target.value)} placeholder="Ej.: Tapa de mesa" />
+              </Field>
+              <Field id={id('w')} label="Largo (mm)" error={errors.widthMm}>
+                <NumInput id={id('w')} value={value.widthMm} onChange={(n) => set('widthMm', n)} />
+              </Field>
+              <Field id={id('h')} label="Ancho (mm)" error={errors.heightMm}>
+                <NumInput id={id('h')} value={value.heightMm} onChange={(n) => set('heightMm', n)} />
+              </Field>
+              <Field id={id('qty')} label="Cantidad" error={errors.quantity}>
+                <NumInput id={id('qty')} value={value.quantity} onChange={(n) => set('quantity', n)} />
+              </Field>
+            </div>
+          </Section>
+          <Section title="Material">
+            <div className="max-w-md">{materialSelect('structure', 'Material')}</div>
+          </Section>
+        </>
+      )}
+
+      {!isPanel && (
+        <>
       <Section title="Medidas">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field id={id('name')} label="Nombre del mueble *" error={errors.name} className="sm:col-span-2 lg:col-span-3">
-            <Input id={id('name')} value={value.name} onChange={(e) => set('name', e.target.value)} placeholder="Ej.: Bajo mesada 60" />
+            <Input id={id('name')} data-autofocus value={value.name} onChange={(e) => set('name', e.target.value)} placeholder="Ej.: Bajo mesada 60" />
           </Field>
           <Field id={id('w')} label="Ancho (mm)" error={errors.widthMm}>
             <NumInput id={id('w')} value={value.widthMm} onChange={(n) => set('widthMm', n)} />
@@ -125,6 +205,30 @@ export function FurnitureItemEditor({
             <Field id={id('doors')} label="Puertas">
               <NumInput id={id('doors')} value={value.doors.count} onChange={(n) => set('doors', { ...value.doors, count: n })} />
             </Field>
+            {value.doors.count >= 2 && (
+              <fieldset className="flex flex-col gap-1.5">
+                <legend className="text-sm font-medium">Distribución de puertas</legend>
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                  {(
+                    [
+                      ['horizontal', 'Una al lado de otra'],
+                      ['vertical', 'Una sobre otra'],
+                    ] as const
+                  ).map(([layout, label]) => (
+                    <label key={layout} className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name={id('door-layout')}
+                        className="size-4"
+                        checked={value.doors.layout === layout}
+                        onChange={() => set('doors', { ...value.doors, layout })}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             <Lines
               label="Bisagras"
               idPrefix={id('hinge')}
@@ -156,6 +260,9 @@ export function FurnitureItemEditor({
           </div>
         </div>
       </Section>
+
+        </>
+      )}
 
       <Section title="Cantos, herrajes y extras">
         <div className="grid gap-3 md:grid-cols-2">

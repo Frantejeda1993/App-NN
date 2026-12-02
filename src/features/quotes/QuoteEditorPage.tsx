@@ -1,4 +1,4 @@
-import { ArrowLeft, Box, CopyPlus, FileDown, Plus, Save, Trash2 } from 'lucide-react'
+import { ArrowLeft, Box, CopyPlus, FileDown, Plus, RectangleHorizontal, Save, Trash2 } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -325,6 +325,25 @@ function Editor({
       null,
     )
 
+  /** Tabla suelta: una pieza de un material y espesor (tapa, estante, panel). */
+  const blankPanel = () =>
+    startItem(
+      {
+        ...FurnitureItemSchema.parse({
+          id: newLocalId(),
+          kind: 'tabla',
+          name: 'x',
+          widthMm: 1000,
+          heightMm: 500,
+          depthMm: 19,
+          structure: { materialId: null, thicknessMm: 19 },
+          back: null,
+        }),
+        name: '',
+      },
+      null,
+    )
+
   const saveItem = () => {
     if (!itemEdit) return
     const parsed = FurnitureItemSchema.safeParse(itemEdit.item)
@@ -521,6 +540,9 @@ function Editor({
                   )}
                   <Button size="sm" variant="outline" onClick={blankItem}>
                     <Plus /> Mueble en blanco
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={blankPanel}>
+                    <RectangleHorizontal /> Tabla
                   </Button>
                 </div>
               )}

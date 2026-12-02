@@ -75,6 +75,10 @@ tocaste `firestore.rules`, también `npm run test:rules` (o el CI, que corre con
   reintegro, **reparto** (pasa fondo del taller a un socio, sin caja).
 - **Concurrencia:** presupuestos y proyectos llevan `rev`; toda escritura va por `updateWithRev`
   (sube `rev` en 1 y las reglas lo exigen). Un presupuesto y su proyecto se guardan en un lote.
+- **Ítems del presupuesto** (`FurnitureItemSchema`): `kind` = `mueble` o `tabla` (pieza suelta:
+  ancho = largo, alto = ancho, espesor = `structure.thicknessMm`; `effectiveItem` ignora puertas,
+  cajones, estantes, divisiones y trasera). `doors.layout` = `horizontal` (lado a lado) o
+  `vertical` (una sobre otra): solo cambia la vista 3D y la descripción, no el precio.
 - **Panel de la billetera** (`src/domain/dashboard.ts`): lo de cada uno = saldo inicial +
   proyectos − gastos generales + aportes − retiros + deuda del taller + reparto. Control: la suma
   de todos = cajas − gastos pendientes. Saldos iniciales en `settings/opening`.

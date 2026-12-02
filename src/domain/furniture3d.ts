@@ -5,7 +5,7 @@
  */
 import type { FurnitureItem } from '@/model'
 
-export type PieceKind = 'lateral' | 'techo' | 'base' | 'trasera' | 'estante' | 'division' | 'puerta' | 'cajon' | 'cajon_caja'
+export type PieceKind = 'tabla' | 'lateral' | 'techo' | 'base' | 'trasera' | 'estante' | 'division' | 'puerta' | 'cajon' | 'cajon_caja'
 
 export interface Box3 {
   key: string
@@ -21,7 +21,7 @@ export interface Box3 {
 
 type ItemGeometry = Pick<
   FurnitureItem,
-  'widthMm' | 'heightMm' | 'depthMm' | 'shelves' | 'dividers' | 'structure' | 'back' | 'fronts' | 'doors' | 'drawers'
+  'kind' | 'widthMm' | 'heightMm' | 'depthMm' | 'shelves' | 'dividers' | 'structure' | 'back' | 'fronts' | 'doors' | 'drawers'
 >
 type NameOf = (materialId: string | null) => string | undefined
 
@@ -62,6 +62,13 @@ export function furnitureBoxes(item: ItemGeometry, nameOf: NameOf, opts: { open?
   const add = (key: string, kind: PieceKind, size: [number, number, number], pos: [number, number, number], color: string, rotationY = 0) =>
     out.push({ key, kind, size: size.map(m) as Box3['size'], position: pos.map(m) as Box3['position'], rotationY, color })
 
+  // Tabla suelta: una sola pieza apoyada (largo × espesor × ancho).
+  if (item.kind === 'tabla') {
+    const th = item.structure.thicknessMm
+    add('tabla', 'tabla', [W, th, H], [W / 2, th / 2, H / 2], body)
+    return out
+  }
+
   // Cuerpo
   add('lat-izq', 'lateral', [t, H, D], [t / 2, H / 2, D / 2], body)
   add('lat-der', 'lateral', [t, H, D], [W - t / 2, H / 2, D / 2], body)
@@ -101,6 +108,20 @@ export function furnitureBoxes(item: ItemGeometry, nameOf: NameOf, opts: { open?
 
   if (doors > 0) {
     const zoneH = H - drawerZone
+    const cos = Math.cos(OPEN_ANGLE)
+    const sin = Math.sin(OPEN_ANGLE)
+    if (item.doors.layout === 'vertical') {
+      // Una sobre otra: todo el ancho, el alto repartido; abiertas giran sobre la izquierda.
+      const doorW = W - 2 * GAP
+      const doorH = (zoneH - GAP * (doors + 1)) / doors
+      for (let k = 0; k < doors; k++) {
+        const yc = drawerZone + GAP + k * (doorH + GAP) + doorH / 2
+        if (opts.open) add(`puerta-${k + 1}`, 'puerta', [doorW, doorH, f], [GAP + (cos * doorW) / 2, yc, zFront + (sin * doorW) / 2], front, -OPEN_ANGLE)
+        else add(`puerta-${k + 1}`, 'puerta', [doorW, doorH, f], [W / 2, yc, zFront], front)
+      }
+      return out
+    }
+    // Una al lado de otra.
     const doorW = (W - GAP * (doors + 1)) / doors
     const doorH = zoneH - GAP
     const yc = drawerZone + zoneH / 2
@@ -113,8 +134,6 @@ export function furnitureBoxes(item: ItemGeometry, nameOf: NameOf, opts: { open?
         continue
       }
       // Gira sobre la bisagra (borde izquierdo o derecho) hacia fuera.
-      const cos = Math.cos(OPEN_ANGLE)
-      const sin = Math.sin(OPEN_ANGLE)
       if (k < leftHinged) {
         add(`puerta-${k + 1}`, 'puerta', [doorW, doorH, f], [x0 + (cos * doorW) / 2, yc, zFront + (sin * doorW) / 2], front, -OPEN_ANGLE)
       } else {

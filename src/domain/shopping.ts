@@ -4,7 +4,7 @@
  * agrupados por proveedor.
  */
 import type { QuoteData } from '@/model'
-import { computeQuote } from './quote'
+import { computeQuote, effectiveItem } from './quote'
 
 type Supplier = { supplier: string; url: string }
 
@@ -45,7 +45,7 @@ const KIND_ORDER = { placa: 0, canto: 1, herraje: 2 }
 const tidy = (n: number) => Math.round(n * 1000) / 1000
 
 export function shoppingList(quote: Pick<QuoteData, 'items'>, catalog: ShoppingCatalog): ShoppingList {
-  const items = quote.items.filter((i) => i.accepted)
+  const items = quote.items.filter((i) => i.accepted).map(effectiveItem)
   const lines = new Map<string, ShoppingLine & { supplier: string }>()
 
   // Placas: el mismo cálculo de placas enteras que el presupuesto.
