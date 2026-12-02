@@ -15,11 +15,13 @@
  *   (o la escrita a mano). Total = suma + complejidad, o el precio final a mano.
  * - El multiplicador sobre materiales se informa como referencia, no cambia el total.
  */
-import { canonicalItem, type CanonicalItem } from './item'
+import { canonicalItem } from './item'
+import { golaDrawers, itemMaterials, sheetsNeeded } from './materialsList'
 import { allocateByWeights } from './percent'
 
 // Antes vivían acá; siguen disponibles desde el mismo lugar.
 export { drawerGroups, drawerTotal, effectiveItem } from './item'
+export { itemAreas } from './materialsList'
 
 interface PanelLike {
   materialId: string | null
@@ -146,45 +148,8 @@ export interface QuoteTotals {
   acceptedProfitCents: number
 }
 
-const m2 = (a: number, b: number) => (a * b) / 1_000_000
 /** Redondeo simétrico (lejos de 0): −2,5 → −3 igual que 2,5 → 3. */
 const round = (x: number) => (x === 0 ? 0 : Math.sign(x) * Math.round(Math.abs(x)))
-
-/** Cajones con gola (madera y mano de obra extra). */
-const golaDrawers = (i: CanonicalItem) => i.drawers.groups.reduce((s, g) => s + (g.handle === 'gola' ? g.count : 0), 0)
-
-/** Ancho de cada frente de cajón: el del mueble, o una parte si van uno al lado de otro. */
-const drawerWidthMm = (i: CanonicalItem) => {
-  const n = i.drawers.total
-  return i.drawers.layout === 'horizontal' && n > 0 ? i.widthMm / n : i.widthMm
-}
-
-/**
- * m² por panel (ya multiplicado por la cantidad). `golaHeightMm`: madera de frente
- * extra por cada cajón con gola (ancho × alto de gola).
- */
-export function itemAreas(i: ItemLike, golaHeightMm = 0) {
-  return areasOf(canonicalItem(i), golaHeightMm)
-}
-
-function areasOf(i: CanonicalItem, golaHeightMm: number) {
-  const q = i.quantity
-  if (i.kind === 'tabla') {
-    const structure = m2(i.widthMm, i.heightMm) * q
-    return { structure, fronts: 0, back: 0, total: structure }
-  }
-  const structure =
-    (2 * m2(i.heightMm, i.depthMm) +
-      2 * m2(i.widthMm, i.depthMm) +
-      i.shelves * m2(i.widthMm, i.depthMm) +
-      i.dividers * m2(i.heightMm, i.depthMm)) *
-    q
-  const hasFronts = i.doors.count + i.drawers.total > 0
-  const gola = golaDrawers(i) * m2(drawerWidthMm(i), golaHeightMm)
-  const fronts = hasFronts ? (m2(i.widthMm, i.heightMm) + gola) * q : 0
-  const back = i.back ? m2(i.widthMm, i.heightMm) * q : 0
-  return { structure, fronts, back, total: structure + fronts + back }
-}
 
 export function computeQuote(
   quote: {
@@ -198,38 +163,20 @@ export function computeQuote(
   rates: RatesLike,
 ): QuoteTotals {
   const quoteItems = quote.items.map(canonicalItem)
-  // 1) m² con desperdicio por material y por mueble.
-  const byMaterial = new Map<string, Record<string, number>>()
   const golaH = rates.golaHeightMm ?? 0
-  for (const item of quoteItems) {
-    const a = areasOf(item, golaH)
-    const parts: [PanelLike | null, number][] = [
-      [item.structure, a.structure],
-      [item.fronts, a.fronts],
-      [item.back, a.back],
-    ]
-    for (const [panel, area] of parts) {
-      const mat = panel?.materialId ? catalog.materials.get(panel.materialId) : undefined
-      if (!panel?.materialId || !mat || area <= 0) continue
-      const w = byMaterial.get(panel.materialId) ?? {}
-      w[item.id] = (w[item.id] ?? 0) + area * mat.wasteFactor
-      byMaterial.set(panel.materialId, w)
-    }
-  }
+  // 1) Lista de materiales de cada mueble y placas enteras del conjunto.
+  const bills = quote.items.map((i) => itemMaterials(i, golaH))
 
-  // 2) Placas enteras y su coste repartido entre muebles según m².
+  // 2) Coste de las placas, repartido entre muebles según sus m².
   const materialCost: Record<string, number> = {}
   const sheets: SheetLine[] = []
-  for (const [materialId, weights] of byMaterial) {
+  for (const { materialId, m2WithWaste, sheets: count, weights } of sheetsNeeded(bills, catalog.materials)) {
     const mat = catalog.materials.get(materialId)!
-    const total = Object.values(weights).reduce((s, v) => s + v, 0)
-    const sheetArea = m2(mat.sheetWidthMm, mat.sheetHeightMm)
-    const count = sheetArea > 0 ? Math.ceil(total / sheetArea - 1e-9) : 0
     const cost = count * mat.sheetPriceCents
     sheets.push({
       materialId,
       name: mat.name,
-      m2WithWaste: Math.round(total * 100) / 100,
+      m2WithWaste: Math.round(m2WithWaste * 100) / 100,
       sheets: count,
       costCents: cost,
     })
@@ -238,9 +185,10 @@ export function computeQuote(
 
   // 3) Resto del desglose por mueble.
   const price = (id: string | null) => (id ? (catalog.hardware.get(id)?.priceCents ?? 0) : 0)
-  const items: ItemBreakdown[] = quoteItems.map((i) => {
+  const items: ItemBreakdown[] = quoteItems.map((i, idx) => {
     const q = i.quantity
-    const a = areasOf(i, golaH)
+    const bill = bills[idx]
+    const a = bill.areas
     const hingeUnits = i.doors.hinges.reduce((s, h) => s + h.qty, 0)
     const otherUnits = i.hardware.reduce((s, h) => s + h.qty, 0)
     const groups = i.drawers.groups
@@ -248,19 +196,10 @@ export function computeQuote(
     // Guía y tirador del catálogo, grupo por grupo (un tirador por cajón).
     const withHandle = groups.filter((g) => g.handle === 'tirador' && g.handleHardwareId)
     const handleUnits = withHandle.reduce((s, g) => s + g.count, 0)
-    const hardwareCents =
-      round(
-        i.doors.hinges.reduce((s, h) => s + h.qty * price(h.hardwareId), 0) +
-          groups.reduce((s, g) => s + g.count * price(g.slideHardwareId), 0) +
-          withHandle.reduce((s, g) => s + g.count * price(g.handleHardwareId), 0) +
-          i.hardware.reduce((s, h) => s + h.qty * price(h.hardwareId), 0) +
-          i.linearExtras.reduce((s, h) => s + h.meters * price(h.hardwareId), 0),
-      ) *
-        q +
-      i.otherHardwareCents
+    const hardwareCents = round(bill.hardware.reduce((s, h) => s + h.qty * price(h.hardwareId), 0)) * q + i.otherHardwareCents
     const cutCents = round(a.total * rates.cutAndEdgePerM2Cents)
-    const edge = i.edgeBanding.edgeBandingId ? catalog.edgeBanding.get(i.edgeBanding.edgeBandingId) : undefined
-    const edgeCents = round(i.edgeBanding.meters * (edge?.pricePerMeterCents ?? 0)) * q
+    const edge = bill.edge ? catalog.edgeBanding.get(bill.edge.edgeBandingId) : undefined
+    const edgeCents = bill.edge ? round(bill.edge.meters * (edge?.pricePerMeterCents ?? 0)) * q : 0
     const laborSuggestedCents =
       round(a.total * rates.laborPerM2Cents) +
       (i.doors.count * rates.laborPerDoorCents +

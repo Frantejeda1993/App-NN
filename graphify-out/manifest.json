@@ -336,10 +336,10 @@
     "semantic_hash": "387a0f8de0ca903f3acb5ec28c2fb092"
   },
   "src/domain/quote.ts": {
-    "mtime": 1796248059.7345166,
-    "seen": 1796248346.626142,
-    "ast_hash": "4232b5120aaa4564f915df4d62ef54a3",
-    "semantic_hash": "4232b5120aaa4564f915df4d62ef54a3"
+    "mtime": 1796248496.5538776,
+    "seen": 1796248602.5073879,
+    "ast_hash": "a78fd270910758ceb1c4d4c8a851355b",
+    "semantic_hash": ""
   },
   "src/domain/quoteLifecycle.test.ts": {
     "mtime": 1794266223.0730212,
@@ -378,10 +378,10 @@
     "semantic_hash": "2e7c9f4e371909632a1f0782e66ecaeb"
   },
   "src/domain/shopping.ts": {
-    "mtime": 1796248084.3776648,
-    "seen": 1796248346.6261568,
-    "ast_hash": "5207c1188f1517dd58668d737fdb8a89",
-    "semantic_hash": "5207c1188f1517dd58668d737fdb8a89"
+    "mtime": 1796248517.3445773,
+    "seen": 1796248602.5074053,
+    "ast_hash": "f38a3f4ef516697965fa2838a9b11954",
+    "semantic_hash": ""
   },
   "src/domain/wallet.test.ts": {
     "mtime": 1794086702.6425478,
@@ -1132,5 +1132,17 @@
     "seen": 1796248346.6261213,
     "ast_hash": "05363a2b10c60274a7548e37179eceba",
     "semantic_hash": "05363a2b10c60274a7548e37179eceba"
+  },
+  "src/domain/materialsList.test.ts": {
+    "mtime": 1796248428.9026728,
+    "seen": 1796248602.5073578,
+    "ast_hash": "9f4cc051b424308c3b9f9af4f6d4ce78",
+    "semantic_hash": ""
+  },
+  "src/domain/materialsList.ts": {
+    "mtime": 1796248457.3679686,
+    "seen": 1796248602.5073621,
+    "ast_hash": "2b0f33fe9979218d152919758096ccc0",
+    "semantic_hash": ""
   }
 }

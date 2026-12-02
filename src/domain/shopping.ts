@@ -4,8 +4,8 @@
  * agrupados por proveedor.
  */
 import type { QuoteData } from '@/model'
-import { canonicalItem } from './item'
-import { computeQuote, type RatesLike } from './quote'
+import { itemMaterials, sheetsNeeded } from './materialsList'
+import type { RatesLike } from './quote'
 
 type Supplier = { supplier: string; url: string }
 
@@ -48,20 +48,12 @@ const tidy = (n: number) => Math.round(n * 1000) / 1000
 /** `rates`: con `golaHeightMm`, las placas incluyen la madera extra de los cajones con gola. */
 export function shoppingList(quote: Pick<QuoteData, 'items'>, catalog: ShoppingCatalog, rates: Partial<RatesLike> = {}): ShoppingList {
   const accepted = quote.items.filter((i) => i.accepted)
-  const items = accepted.map(canonicalItem)
+  // La misma lista de materiales que el presupuesto, solo con lo aceptado.
+  const bills = accepted.map((i) => itemMaterials(i, rates.golaHeightMm ?? 0))
   const lines = new Map<string, ShoppingLine & { supplier: string }>()
 
-  // Placas: el mismo cálculo de placas enteras que el presupuesto.
-  const zero = {
-    cutAndEdgePerM2Cents: 0,
-    laborPerM2Cents: 0,
-    laborPerDoorCents: 0,
-    laborPerDrawerCents: 0,
-    laborPerHardwareUnitCents: 0,
-    materialsMultiplier: 0,
-    golaHeightMm: rates.golaHeightMm ?? 0,
-  }
-  const sheets = computeQuote({ items: accepted, freeLines: [], adjustments: [], depositBp: 0, vatBp: 0 }, catalog, zero).sheets
+  // Placas enteras: se comparten entre muebles.
+  const sheets = sheetsNeeded(bills, catalog.materials)
   for (const s of sheets) {
     const m = catalog.materials.get(s.materialId)!
     if (s.sheets === 0) continue
@@ -72,7 +64,7 @@ export function shoppingList(quote: Pick<QuoteData, 'items'>, catalog: ShoppingC
       qty: s.sheets,
       unit: 'placa',
       unitPriceCents: m.sheetPriceCents,
-      totalCents: s.costCents,
+      totalCents: s.sheets * m.sheetPriceCents,
       url: m.url,
       supplier: m.supplier,
     })
@@ -98,21 +90,15 @@ export function shoppingList(quote: Pick<QuoteData, 'items'>, catalog: ShoppingC
   }
 
   let manualCents = 0
-  for (const i of items) {
-    const q = i.quantity
-    for (const h of i.doors.hinges) addHardware(h.hardwareId, h.qty * q)
-    for (const g of i.drawers.groups) {
-      addHardware(g.slideHardwareId, g.count * q)
-      if (g.handle === 'tirador') addHardware(g.handleHardwareId, g.count * q)
-    }
-    for (const h of i.hardware) addHardware(h.hardwareId, h.qty * q)
-    for (const h of i.linearExtras) addHardware(h.hardwareId, h.meters * q)
-    manualCents += i.otherHardwareCents
+  for (const [idx, bill] of bills.entries()) {
+    const q = bill.quantity
+    for (const h of bill.hardware) addHardware(h.hardwareId, h.qty * q)
+    manualCents += accepted[idx].otherHardwareCents
 
-    const e = i.edgeBanding.edgeBandingId ? catalog.edgeBanding.get(i.edgeBanding.edgeBandingId) : undefined
-    if (e && i.edgeBanding.meters > 0) {
-      const key = `edge:${i.edgeBanding.edgeBandingId}`
-      const meters = tidy((lines.get(key)?.qty ?? 0) + i.edgeBanding.meters * q)
+    const e = bill.edge ? catalog.edgeBanding.get(bill.edge.edgeBandingId) : undefined
+    if (bill.edge && e && bill.edge.meters > 0) {
+      const key = `edge:${bill.edge.edgeBandingId}`
+      const meters = tidy((lines.get(key)?.qty ?? 0) + bill.edge.meters * q)
       lines.set(key, {
         key,
         kind: 'canto',
