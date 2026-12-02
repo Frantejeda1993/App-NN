@@ -25,6 +25,7 @@ import {
 import { Furniture3DView } from '@/features/furniture/Furniture3DView'
 import type { CatalogRefs } from '@/features/furniture/FurnitureItemEditor'
 import { notifyError, notifyWrite } from '@/lib/notify'
+import { useUnsavedChanges } from '@/lib/useUnsavedChanges'
 import {
   FurnitureItemSchema,
   ProjectDataSchema,
@@ -59,7 +60,12 @@ const ACTION_LABELS: Record<QuoteStatus, string> = {
 
 const CONFLICT_MESSAGE = 'Otro socio modificó este presupuesto mientras editabas. Descartá tus cambios para ver los suyos.'
 
-const msOf = (q: { updatedAt: unknown }) => (q.updatedAt as { toMillis?: () => number } | null)?.toMillis?.() ?? 0
+/**
+ * Versión del presupuesto en el servidor: el contador `rev` solo sube con cada
+ * guardado real. (La hora de modificación no sirve: Firestore primero da una
+ * hora estimada y después la confirmada, y eso parecía un cambio de otro socio.)
+ */
+const revOf = (q: { rev: number }) => q.rev
 
 function dataOf(q: Quote): QuoteData {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -148,7 +154,7 @@ function Editor({
   const [dirty, setDirty] = useState(false)
   // Versión del servidor sobre la que se está editando y lo último que escribimos
   // nosotros (para no confundir nuestro propio guardado con un cambio de otro socio).
-  const [baseMs, setBaseMs] = useState(() => msOf(quote))
+  const [baseRev, setBaseRev] = useState(() => revOf(quote))
   const [lastWritten, setLastWritten] = useState<string | null>(null)
   const [itemEdit, setItemEdit] = useState<ItemEdit | null>(null)
   const [openItem, setOpenItem] = useState<string | null>(null)
@@ -158,15 +164,17 @@ function Editor({
   const creatingVersion = useRef(false)
   const materialName = useCallback((id: string | null) => (id ? maps.materials.get(id)?.name : undefined), [maps])
 
-  const serverMs = msOf(quote)
-  if (serverMs !== baseMs) {
+  const serverRev = revOf(quote)
+  if (serverRev !== baseRev) {
     const mine = lastWritten !== null && stableKey(dataOf(quote)) === lastWritten
     if (!dirty || mine) {
-      setBaseMs(serverMs)
+      setBaseRev(serverRev)
       if (!dirty) setDraftState(dataOf(quote))
     }
   }
-  const conflict = dirty && serverMs !== baseMs
+  const conflict = dirty && serverRev !== baseRev
+  // Con cambios sin guardar (o un mueble abierto en edición), avisa antes de salir.
+  const { allowLeave } = useUnsavedChanges(dirty || itemEdit !== null)
 
   const setDraft = (next: QuoteData) => {
     setDraftState(next)
@@ -174,7 +182,7 @@ function Editor({
   }
 
   const totals = useMemo(() => computeQuote(draft, maps, rates), [draft, maps, rates])
-  const shopping = useMemo(() => shoppingList(draft, maps), [draft, maps])
+  const shopping = useMemo(() => shoppingList(draft, maps, rates), [draft, maps, rates])
   const editable = draft.status === 'borrador'
   const acceptable = ['enviado', 'vencido', 'aceptado', 'aceptado_parcial'].includes(draft.status)
   const project = projects.find((p) => p.id === draft.projectId) ?? null
@@ -305,6 +313,7 @@ function Editor({
   const remove = () => {
     if (!window.confirm(`¿Eliminar el borrador "${draft.title}"? No se puede deshacer.`)) return
     notifyWrite(api.deleteQuote(quote.id), 'Presupuesto eliminado')
+    allowLeave()
     navigate(back)
   }
 
@@ -673,7 +682,7 @@ function Editor({
                 variant="outline"
                 onClick={() => {
                   setDraftState(dataOf(quote))
-                  setBaseMs(serverMs)
+                  setBaseRev(serverRev)
                   setDirty(false)
                   setItemEdit(null)
                   setDepositText(null)

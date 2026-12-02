@@ -70,7 +70,7 @@ export function quotePdfModel({
         : [
             material,
             doorsLabel(i),
-            i.drawers.count > 0 && plural(i.drawers.count, 'cajón', 'cajones'),
+            drawersLabel(i),
             i.shelves > 0 && plural(i.shelves, 'estante', 'estantes'),
           ]
     )
@@ -141,4 +141,13 @@ export function doorsLabel(i: Pick<FurnitureItem, 'doors'>): string {
   if (i.doors.count === 0) return ''
   const base = plural(i.doors.count, 'puerta', 'puertas')
   return i.doors.layout === 'vertical' && i.doors.count > 1 ? `${base} (una sobre otra)` : base
+}
+
+const HANDLE_TEXT = { gola: 'gola', push: 'push', ninguno: 'sin tirador' } as const
+
+/** "3 cajones", "3 cajones (gola)", "1 cajón (push)"…; vacío si no tiene. */
+export function drawersLabel(i: Pick<FurnitureItem, 'drawers'>): string {
+  if (i.drawers.count === 0) return ''
+  const base = plural(i.drawers.count, 'cajón', 'cajones')
+  return i.drawers.handle === 'tirador' ? base : `${base} (${HANDLE_TEXT[i.drawers.handle]})`
 }

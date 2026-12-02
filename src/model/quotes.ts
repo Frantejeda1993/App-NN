@@ -29,6 +29,10 @@ const PanelSchema = z.object({
 export const ITEM_KINDS = ['mueble', 'tabla'] as const
 export type ItemKind = (typeof ITEM_KINDS)[number]
 
+/** Tirador de los cajones: del catálogo, gola (rebaje en el frente), push (tip-on) o sin tirador. */
+export const DRAWER_HANDLES = ['tirador', 'gola', 'push', 'ninguno'] as const
+export type DrawerHandle = (typeof DRAWER_HANDLES)[number]
+
 /** Cómo se reparten las puertas en el frente: una al lado de otra o una sobre otra. */
 export const DOOR_LAYOUTS = ['horizontal', 'vertical'] as const
 export type DoorLayout = (typeof DOOR_LAYOUTS)[number]
@@ -55,14 +59,20 @@ export const FurnitureItemSchema = z.object({
       layout: z.enum(DOOR_LAYOUTS).default('horizontal'),
       /** Bisagras (puede haber dos tipos, como en el Excel). */
       hinges: z.array(HardwareLineSchema).max(10).default([]),
+      /** Importe a mano por regulación de las puertas (del renglón completo, no × cantidad). */
+      regulationCents: nonNegativeCentsSchema.default(0),
     })
-    .default({ count: 0, layout: 'horizontal', hinges: [] }),
+    .default({ count: 0, layout: 'horizontal', hinges: [], regulationCents: 0 }),
   drawers: z
     .object({
       count: qtySchema.default(0),
       slideHardwareId: nullableId,
+      /** Tipo de tirador; con gola se suma madera de frente y mano de obra (ver tarifas). */
+      handle: z.enum(DRAWER_HANDLES).default('tirador'),
+      /** Tirador del catálogo (uno por cajón), solo si handle = 'tirador'. */
+      handleHardwareId: nullableId,
     })
-    .default({ count: 0, slideHardwareId: null }),
+    .default({ count: 0, slideHardwareId: null, handle: 'tirador', handleHardwareId: null }),
   edgeBanding: z
     .object({ edgeBandingId: nullableId, meters: z.number().min(0).max(10000).default(0) })
     .default({ edgeBandingId: null, meters: 0 }),

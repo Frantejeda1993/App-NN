@@ -17,6 +17,8 @@ export const MaterialDataSchema = z.object({
   sheetPriceCents: nonNegativeCentsSchema,
   /** Factor de desperdicio sobre los m² (1,3 = +30 %). */
   wasteFactor: z.number().min(1).max(3).default(1.3),
+  /** Favorito: aparece primero en las listas de materiales del mueble. */
+  favorite: z.boolean().default(false),
   ...supplierFields,
 })
 export type MaterialData = z.infer<typeof MaterialDataSchema>
@@ -51,6 +53,10 @@ export const ServiceRatesSchema = z.object({
   laborPerDoorCents: nonNegativeCentsSchema.default(0),
   laborPerDrawerCents: nonNegativeCentsSchema.default(0),
   laborPerHardwareUnitCents: nonNegativeCentsSchema.default(0),
+  /** Cajones con gola: alto de madera de frente extra por cajón (mm). */
+  golaHeightMm: z.number().int().min(0).max(200).default(40),
+  /** Cajones con gola: mano de obra extra por cajón. */
+  laborPerGolaCents: nonNegativeCentsSchema.default(0),
   /** Método alternativo: materiales × multiplicador (p. ej. 2,3). 0 = desactivado. */
   materialsMultiplier: z.number().min(0).max(10).default(0),
 })

@@ -9,6 +9,7 @@ import { formatEuros, parseEuros } from '@/domain/money'
 import { bpMapToPercentInputs, parsePercentInputs } from '@/domain/projects'
 import { isoDateSchema, nameSchema, type ProjectData } from '@/model'
 import { SharesEditor } from './SharesEditor'
+import { useUnsavedChanges } from '@/lib/useUnsavedChanges'
 
 const dateOrEmpty = z.union([isoDateSchema, z.literal('')])
 
@@ -54,7 +55,7 @@ export function ProjectForm({
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(ProjectFormSchema),
     defaultValues: {
@@ -70,6 +71,10 @@ export function ProjectForm({
     },
   })
 
+  // Avisa si se sale con cambios sin guardar (formulario o participación).
+  const sharesDirty = JSON.stringify(shares) !== JSON.stringify(bpMapToPercentInputs(initialShares))
+  const { allowLeave, blockAgain } = useUnsavedChanges(isDirty || sharesDirty)
+
   return (
     <form
       noValidate
@@ -81,7 +86,8 @@ export function ProjectForm({
           return
         }
         setSharesError(null)
-        onSubmit({
+        allowLeave()
+        const ok = onSubmit({
           title: v.title,
           clientId: v.clientId,
           summary: v.summary,
@@ -92,6 +98,7 @@ export function ProjectForm({
           estimatedCostCents: v.estimatedCost.trim() === '' ? null : parseEuros(v.estimatedCost),
           shares: parsed.shares,
         })
+        if (!ok) blockAgain()
       })}
     >
       <Field id="project-title" label="Título *" error={errors.title?.message} className="md:col-span-2">
@@ -136,7 +143,13 @@ export function ProjectForm({
       <div className="flex gap-2 md:col-span-2">
         <Button type="submit">{submitLabel}</Button>
         {onCancel && (
-          <Button variant="outline" onClick={onCancel}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              allowLeave()
+              onCancel()
+            }}
+          >
             Cancelar
           </Button>
         )}

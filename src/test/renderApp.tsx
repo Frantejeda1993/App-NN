@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
 import { AppRoutes } from '@/App'
 import { AuthProvider } from '@/auth/AuthProvider'
@@ -21,14 +21,14 @@ export function renderApp(path: string, api = new FakeDataApi(), user: AuthUser 
     isMember: vi.fn(async () => true),
     watchMembership: () => () => {},
   }
+  // Router "de datos" (como en main.tsx), necesario para avisar al salir con cambios sin guardar.
+  const router = createMemoryRouter([{ path: '*', element: <AppRoutes /> }], { initialEntries: [path] })
   const utils = render(
     <AuthProvider service={auth}>
       <DataProvider api={api}>
-        <MemoryRouter initialEntries={[path]}>
-          <AppRoutes />
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </DataProvider>
     </AuthProvider>,
   )
-  return { ...utils, api }
+  return { ...utils, api, router }
 }

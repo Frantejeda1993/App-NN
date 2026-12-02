@@ -61,6 +61,7 @@ export interface CatalogSeed {
 }
 
 const extra = { supplier: '', url: '', active: true, notes: '' }
+const notFavorite = { favorite: false }
 
 export function excelSeed(): CatalogSeed {
   const materials: MaterialData[] = DB_MATERIALS.map(([name, perM2, waste]) => {
@@ -74,6 +75,7 @@ export function excelSeed(): CatalogSeed {
       sheetPriceCents: eurosToCents(perM2 * area),
       wasteFactor: waste,
       ...extra,
+      ...notFavorite,
       notes: parseSheetSize(name) ? '' : 'Medida de placa supuesta (2850×2100): revisala.',
     }
   })

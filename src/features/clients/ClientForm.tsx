@@ -4,6 +4,7 @@ import type { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Textarea } from '@/components/ui/form'
 import { ClientDataSchema } from '@/model'
+import { useUnsavedChanges } from '@/lib/useUnsavedChanges'
 
 export const ClientFormSchema = ClientDataSchema.pick({
   name: true,
@@ -32,14 +33,23 @@ export function ClientForm({
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<z.input<typeof ClientFormSchema>, unknown, ClientFormValues>({
     resolver: zodResolver(ClientFormSchema),
     defaultValues: initial ?? EMPTY,
   })
 
+  const { allowLeave } = useUnsavedChanges(isDirty)
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4 md:grid-cols-2" noValidate>
+    <form
+      onSubmit={handleSubmit((v) => {
+        allowLeave()
+        onSubmit(v)
+      })}
+      className="grid gap-4 md:grid-cols-2"
+      noValidate
+    >
       <Field id="client-name" label="Nombre *" error={errors.name?.message} className="md:col-span-2">
         <Input id="client-name" autoComplete="off" aria-invalid={!!errors.name} {...register('name')} />
       </Field>
@@ -67,7 +77,13 @@ export function ClientForm({
           {submitLabel}
         </Button>
         {onCancel && (
-          <Button variant="outline" onClick={onCancel}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              allowLeave()
+              onCancel()
+            }}
+          >
             Cancelar
           </Button>
         )}

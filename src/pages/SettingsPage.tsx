@@ -12,6 +12,7 @@ import { useTour } from '@/features/tour/tourContext'
 import { notifyError, notifyWrite } from '@/lib/notify'
 import { WorkshopSettingsSchema } from '@/model'
 import { Loading } from '@/components/ui/loading'
+import { useUnsavedChanges } from '@/lib/useUnsavedChanges'
 
 const FormSchema = WorkshopSettingsSchema.pick({
   name: true,
@@ -37,6 +38,8 @@ export function SettingsPage() {
     reset,
     formState: { errors, isDirty },
   } = useForm<z.input<typeof FormSchema>, unknown, FormValues>({ resolver: zodResolver(FormSchema) })
+  // Avisa antes de salir de Ajustes con cambios sin guardar.
+  useUnsavedChanges(isDirty)
 
   // Carga los valores guardados, pero nunca pisa lo que el usuario está editando
   // (llegada del dato del servidor tras la caché, o cambio de otro socio).

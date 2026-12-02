@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Plus, Star } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge, Card, Field, Input, Select } from '@/components/ui/form'
@@ -55,6 +55,7 @@ export function SimpleCatalogTab<T extends Item>({
   onCreate,
   onUpdate,
   addLabel,
+  favoritable = false,
 }: {
   title: string
   items: T[]
@@ -65,6 +66,8 @@ export function SimpleCatalogTab<T extends Item>({
   onCreate: (data: never) => WriteResult
   onUpdate: (id: string, data: never) => WriteResult
   addLabel: string
+  /** Muestra la estrella de favorito (los favoritos aparecen primero al elegir). */
+  favoritable?: boolean
 }) {
   const [editing, setEditing] = useState<{ id: string | null; values: Record<string, string> } | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -98,6 +101,11 @@ export function SimpleCatalogTab<T extends Item>({
   const toggle = (item: T) => {
     const parsed = safeParse({ ...item, active: !item.active })
     if (parsed.success) notifyWrite(onUpdate(item.id, parsed.data as never), item.active ? 'Desactivado' : 'Reactivado')
+  }
+
+  const toggleFavorite = (item: T) => {
+    const parsed = safeParse({ ...item, favorite: !item.favorite })
+    if (parsed.success) notifyWrite(onUpdate(item.id, parsed.data as never), item.favorite ? 'Quitado de favoritos' : 'Marcado como favorito')
   }
 
   return (
@@ -169,6 +177,18 @@ export function SimpleCatalogTab<T extends Item>({
                   <p className="text-xs text-muted-foreground">{summary(item)}</p>
                 </div>
                 <div className="flex gap-1">
+                  {favoritable && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Favorito: ${item.name}`}
+                      aria-pressed={!!item.favorite}
+                      title={item.favorite ? 'Quitar de favoritos' : 'Marcar como favorito: aparece primero al elegir material'}
+                      onClick={() => toggleFavorite(item)}
+                    >
+                      <Star className={item.favorite ? 'fill-warning text-warning' : 'text-muted-foreground'} />
+                    </Button>
+                  )}
                   <Button size="sm" variant="ghost" onClick={() => open(item)}>
                     Editar
                   </Button>

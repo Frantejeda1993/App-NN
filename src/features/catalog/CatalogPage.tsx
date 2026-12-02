@@ -154,6 +154,7 @@ export function CatalogPage() {
         <SimpleCatalogTab
           title="Materiales (tableros)"
           addLabel="Nuevo material"
+          favoritable
           items={materials}
           safeParse={(x) => MaterialDataSchema.safeParse(x)}
           defaults={{ ...MaterialDataSchema.parse({ name: 'x', sheetWidthMm: 2850, sheetHeightMm: 2100, thicknessMm: 19, sheetPriceCents: 0 }), name: '' }}
@@ -225,6 +226,8 @@ const RATE_FIELDS: { key: keyof ServiceRates; label: string; hint?: string; mone
   { key: 'laborPerDoorCents', label: 'Mano de obra por puerta (€)', money: true },
   { key: 'laborPerDrawerCents', label: 'Mano de obra por cajón (€)', money: true },
   { key: 'laborPerHardwareUnitCents', label: 'Mano de obra por herraje (€)', money: true },
+  { key: 'golaHeightMm', label: 'Gola: madera extra por cajón (mm de alto)', hint: 'Se suma al frente de cada cajón con gola', money: false },
+  { key: 'laborPerGolaCents', label: 'Gola: mano de obra por cajón (€)', money: true },
   { key: 'materialsMultiplier', label: 'Multiplicador sobre materiales', hint: 'Ej.: 2,3 (0 = no usar)', money: false },
 ]
 

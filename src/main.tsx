@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { HashRouter } from 'react-router-dom'
+import { RouterProvider, createHashRouter } from 'react-router-dom'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import { createFirebaseAuthService } from './auth/firebaseAuthService'
@@ -34,14 +34,14 @@ if (isFramed()) {
 } else {
   const authService = createFirebaseAuthService()
   const dataApi = createFirestoreDataApi(getFirebase().db)
+  // HashRouter (GitHub Pages no sabe resolver rutas de una SPA) en su versión
+  // "data router": permite avisar antes de salir con cambios sin guardar.
+  const router = createHashRouter([{ path: '*', element: <AppRoutes /> }])
   root.render(
     <StrictMode>
       <AuthProvider service={authService}>
         <DataProvider api={dataApi}>
-          {/* HashRouter: GitHub Pages no sabe resolver rutas de una SPA. */}
-          <HashRouter>
-            <AppRoutes />
-          </HashRouter>
+          <RouterProvider router={router} />
         </DataProvider>
       </AuthProvider>
     </StrictMode>,

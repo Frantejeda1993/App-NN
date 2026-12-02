@@ -20,6 +20,7 @@ export function Breakdown({ b }: { b: ItemBreakdown }) {
       b.laborCents,
     ],
     ['Complejidad', b.complexityCents],
+    ...(b.regulationCents > 0 ? ([['Regulación de puertas', b.regulationCents]] as [string, number][]) : []),
   ]
   return (
     <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 text-xs">
@@ -88,7 +89,36 @@ export function QuoteSummary({ totals, depositBp, partial }: { totals: QuoteTota
         {depositBp > 0 && row(`Seña (${formatPercent(depositBp)})`, totals.depositCents)}
         {partial && row('Total aceptado', totals.acceptedTotalCents, true)}
       </div>
+      <Profit totals={totals} partial={partial} />
     </div>
+  )
+}
+
+/**
+ * Ganancia estimada: lo cobrado sin IVA menos lo que se compra (placas, corte,
+ * cantos y herrajes). La mano de obra queda como ganancia del taller.
+ */
+function Profit({ totals, partial }: { totals: QuoteTotals; partial: boolean }) {
+  const cost = partial ? totals.acceptedCostCents : totals.costCents
+  const profit = partial ? totals.acceptedProfitCents : totals.profitCents
+  const base = cost + profit
+  const margin = base > 0 ? Math.round((profit / base) * 1000) / 10 : 0
+  if (base === 0) return null
+  return (
+    <section aria-label="Ganancia estimada" className="flex flex-col gap-0.5 rounded-lg bg-muted/60 p-3">
+      <h3 className="mb-0.5 text-xs font-medium text-muted-foreground">Ganancia estimada{partial ? ' (de lo aceptado)' : ''}</h3>
+      <div className="flex justify-between">
+        <span className="text-muted-foreground">Costo de compra</span>
+        <span className="tabular-nums">{formatEuros(cost)}</span>
+      </div>
+      <div className="flex items-baseline justify-between font-semibold">
+        <span>Ganancia</span>
+        <span className={profit < 0 ? 'tabular-nums text-destructive' : 'tabular-nums text-success'}>
+          {formatEuros(profit)} <span className="text-xs font-normal text-muted-foreground">({margin.toLocaleString('es-ES')} %)</span>
+        </span>
+      </div>
+      <p className="text-xs text-muted-foreground">Sin IVA. Costo = placas, corte, cantos y herrajes; la mano de obra queda como ganancia.</p>
+    </section>
   )
 }
 

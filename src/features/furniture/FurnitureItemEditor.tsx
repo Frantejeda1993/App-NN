@@ -38,6 +38,14 @@ export function FurnitureItemEditor({
   const keep = (ids: (string | null | undefined)[]) => new Set(ids.filter(Boolean))
   const usedMaterials = keep([value.structure.materialId, value.back?.materialId, value.fronts.materialId])
   const materials = catalog.materials.filter((m) => m.active || usedMaterials.has(m.id))
+  // Favoritos primero (en su grupo); el resto en el orden del catálogo.
+  const favoriteMaterials = materials.filter((m) => m.favorite)
+  const otherMaterials = materials.filter((m) => !m.favorite)
+  const materialOption = (m: Material) => (
+    <option key={m.id} value={m.id}>
+      {m.name}
+    </option>
+  )
   // Cada lista ofrece solo herrajes de su tipo; uno inactivo sigue visible solo
   // en la lista donde ya está usado.
   const hw = (pred: (h: Hardware) => boolean, used: (string | null | undefined)[]) => {
@@ -46,6 +54,7 @@ export function FurnitureItemEditor({
   }
   const hinges = hw((h) => h.kind === 'bisagra', value.doors.hinges.map((h) => h.hardwareId))
   const slides = hw((h) => h.kind === 'guia', [value.drawers.slideHardwareId])
+  const handles = hw((h) => h.kind === 'tirador', [value.drawers.handleHardwareId])
   const perMeter = hw((h) => h.unit === 'ml', value.linearExtras.map((h) => h.hardwareId))
   const others = hw((h) => h.unit !== 'ml' && h.kind !== 'bisagra', value.hardware.map((h) => h.hardwareId))
   const edges = catalog.edgeBanding.filter((e) => e.active || e.id === value.edgeBanding.edgeBandingId)
@@ -92,11 +101,14 @@ export function FurnitureItemEditor({
           >
             {key === 'back' && <option value="__none">Sin trasera</option>}
             <option value="">Elegí un material…</option>
-            {materials.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
+            {favoriteMaterials.length > 0 ? (
+              <>
+                <optgroup label="Favoritos">{favoriteMaterials.map(materialOption)}</optgroup>
+                <optgroup label="Otros materiales">{otherMaterials.map(materialOption)}</optgroup>
+              </>
+            ) : (
+              materials.map(materialOption)
+            )}
           </Select>
         </Field>
         {panel && (
@@ -199,7 +211,7 @@ export function FurnitureItemEditor({
         </div>
       </Section>
 
-      <Section title="Puertas y cajones">
+      <Section title="Puertas">
         <div className="grid gap-3 md:grid-cols-2">
           <div className="flex flex-col gap-2">
             <Field id={id('doors')} label="Puertas">
@@ -229,35 +241,86 @@ export function FurnitureItemEditor({
                 </div>
               </fieldset>
             )}
-            <Lines
-              label="Bisagras"
-              idPrefix={id('hinge')}
-              options={hinges}
-              lines={value.doors.hinges.map((l) => ({ hardwareId: l.hardwareId, n: l.qty }))}
-              max={2}
-              nLabel="Cantidad"
-              onChange={(ls) => set('doors', { ...value.doors, hinges: ls.map((l) => ({ hardwareId: l.hardwareId, qty: l.n })) })}
-            />
+            {value.doors.count > 0 && (
+              <Field id={id('regulation')} label="Regulación de puertas (€)" hint="Importe a mano, total del mueble">
+                <MoneyInput
+                  id={id('regulation')}
+                  nullable
+                  placeholder="0,00"
+                  cents={value.doors.regulationCents || null}
+                  onChange={(c) => set('doors', { ...value.doors, regulationCents: c ?? 0 })}
+                />
+              </Field>
+            )}
           </div>
-          <div className="grid grid-cols-[6rem_1fr] gap-2 self-start">
-            <Field id={id('drawers')} label="Cajones">
-              <NumInput id={id('drawers')} value={value.drawers.count} onChange={(n) => set('drawers', { ...value.drawers, count: n })} />
-            </Field>
-            <Field id={id('slide')} label="Guía de cajón">
+          <Lines
+            label="Bisagras"
+            idPrefix={id('hinge')}
+            options={hinges}
+            lines={value.doors.hinges.map((l) => ({ hardwareId: l.hardwareId, n: l.qty }))}
+            max={2}
+            nLabel="Cantidad"
+            onChange={(ls) => set('doors', { ...value.doors, hinges: ls.map((l) => ({ hardwareId: l.hardwareId, qty: l.n })) })}
+          />
+        </div>
+      </Section>
+
+      <Section title="Cajones">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Field id={id('drawers')} label="Cajones">
+            <NumInput id={id('drawers')} value={value.drawers.count} onChange={(n) => set('drawers', { ...value.drawers, count: n })} />
+          </Field>
+          <Field id={id('slide')} label="Guía de cajón">
+            <Select
+              id={id('slide')}
+              value={value.drawers.slideHardwareId ?? ''}
+              onChange={(e) => set('drawers', { ...value.drawers, slideHardwareId: e.target.value || null })}
+            >
+              <option value="">Sin guía</option>
+              {slides.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name} ({formatEuros(h.priceCents)})
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {value.drawers.count > 0 && (
+            <Field
+              id={id('handle')}
+              label="Tirador de los cajones"
+              hint={value.drawers.handle === 'gola' ? 'Suma madera de frente y mano de obra por cajón (Catálogo → Tarifas)' : undefined}
+            >
               <Select
-                id={id('slide')}
-                value={value.drawers.slideHardwareId ?? ''}
-                onChange={(e) => set('drawers', { ...value.drawers, slideHardwareId: e.target.value || null })}
+                id={id('handle')}
+                value={value.drawers.handle}
+                onChange={(e) => {
+                  const handle = e.target.value as FurnitureDraft['drawers']['handle']
+                  set('drawers', { ...value.drawers, handle, handleHardwareId: handle === 'tirador' ? value.drawers.handleHardwareId : null })
+                }}
               >
-                <option value="">Sin guía</option>
-                {slides.map((h) => (
+                <option value="tirador">Tirador del catálogo</option>
+                <option value="gola">Gola</option>
+                <option value="push">Push / tip-on</option>
+                <option value="ninguno">Sin tirador</option>
+              </Select>
+            </Field>
+          )}
+          {value.drawers.count > 0 && value.drawers.handle === 'tirador' && (
+            <Field id={id('handle-hw')} label="¿Qué tirador?" hint="Se cobra uno por cajón">
+              <Select
+                id={id('handle-hw')}
+                value={value.drawers.handleHardwareId ?? ''}
+                onChange={(e) => set('drawers', { ...value.drawers, handleHardwareId: e.target.value || null })}
+              >
+                <option value="">Elegí un tirador…</option>
+                {handles.map((h) => (
                   <option key={h.id} value={h.id}>
                     {h.name} ({formatEuros(h.priceCents)})
                   </option>
                 ))}
               </Select>
             </Field>
-          </div>
+          )}
         </div>
       </Section>
 

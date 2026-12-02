@@ -4,7 +4,7 @@
  * agrupados por proveedor.
  */
 import type { QuoteData } from '@/model'
-import { computeQuote, effectiveItem } from './quote'
+import { computeQuote, effectiveItem, type RatesLike } from './quote'
 
 type Supplier = { supplier: string; url: string }
 
@@ -44,12 +44,21 @@ const KIND_ORDER = { placa: 0, canto: 1, herraje: 2 }
 // Evita errores de coma flotante al sumar metros (1,5 + 1,5…).
 const tidy = (n: number) => Math.round(n * 1000) / 1000
 
-export function shoppingList(quote: Pick<QuoteData, 'items'>, catalog: ShoppingCatalog): ShoppingList {
+/** `rates`: con `golaHeightMm`, las placas incluyen la madera extra de los cajones con gola. */
+export function shoppingList(quote: Pick<QuoteData, 'items'>, catalog: ShoppingCatalog, rates: Partial<RatesLike> = {}): ShoppingList {
   const items = quote.items.filter((i) => i.accepted).map(effectiveItem)
   const lines = new Map<string, ShoppingLine & { supplier: string }>()
 
   // Placas: el mismo cálculo de placas enteras que el presupuesto.
-  const zero = { cutAndEdgePerM2Cents: 0, laborPerM2Cents: 0, laborPerDoorCents: 0, laborPerDrawerCents: 0, laborPerHardwareUnitCents: 0, materialsMultiplier: 0 }
+  const zero = {
+    cutAndEdgePerM2Cents: 0,
+    laborPerM2Cents: 0,
+    laborPerDoorCents: 0,
+    laborPerDrawerCents: 0,
+    laborPerHardwareUnitCents: 0,
+    materialsMultiplier: 0,
+    golaHeightMm: rates.golaHeightMm ?? 0,
+  }
   const sheets = computeQuote({ items, freeLines: [], adjustments: [], depositBp: 0, vatBp: 0 }, catalog, zero).sheets
   for (const s of sheets) {
     const m = catalog.materials.get(s.materialId)!
@@ -91,6 +100,7 @@ export function shoppingList(quote: Pick<QuoteData, 'items'>, catalog: ShoppingC
     const q = i.quantity
     for (const h of i.doors.hinges) addHardware(h.hardwareId, h.qty * q)
     addHardware(i.drawers.slideHardwareId, i.drawers.count * q)
+    if (i.drawers.handle === 'tirador') addHardware(i.drawers.handleHardwareId, i.drawers.count * q)
     for (const h of i.hardware) addHardware(h.hardwareId, h.qty * q)
     for (const h of i.linearExtras) addHardware(h.hardwareId, h.meters * q)
     manualCents += i.otherHardwareCents

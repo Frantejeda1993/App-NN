@@ -36,8 +36,13 @@ export interface ItemLike {
   structure: PanelLike
   back: PanelLike | null
   fronts: PanelLike
-  doors: { count: number; hinges: { hardwareId: string; qty: number }[] }
-  drawers: { count: number; slideHardwareId: string | null }
+  doors: { count: number; hinges: { hardwareId: string; qty: number }[]; regulationCents?: number }
+  drawers: {
+    count: number
+    slideHardwareId: string | null
+    handle?: 'tirador' | 'gola' | 'push' | 'ninguno'
+    handleHardwareId?: string | null
+  }
   edgeBanding: { edgeBandingId: string | null; meters: number }
   hardware: { hardwareId: string; qty: number }[]
   linearExtras: { hardwareId: string; meters: number }[]
@@ -70,6 +75,10 @@ export interface RatesLike {
   laborPerDrawerCents: number
   laborPerHardwareUnitCents: number
   materialsMultiplier: number
+  /** Cajones con gola: madera de frente extra por cajón (mm de alto). */
+  golaHeightMm?: number
+  /** Cajones con gola: mano de obra extra por cajón. */
+  laborPerGolaCents?: number
 }
 
 export interface ItemBreakdown {
@@ -82,6 +91,8 @@ export interface ItemBreakdown {
   laborSuggestedCents: number
   laborCents: number
   complexityCents: number
+  /** Regulación de puertas (importe a mano del renglón). */
+  regulationCents: number
   /** Suma calculada (antes del precio manual). */
   computedCents: number
   /** Precio del mueble (manual si hay, si no el calculado). */
@@ -109,6 +120,13 @@ export interface QuoteTotals {
   depositCents: number
   /** Materiales × multiplicador (solo referencia; 0 si no se usa). */
   multiplierRefCents: number
+  /** Lo que se compra: placas, corte y canteado, cantos y herrajes (sin IVA). */
+  costCents: number
+  /** Ganancia estimada = subtotal sin IVA − costCents (la mano de obra queda como ganancia). */
+  profitCents: number
+  /** Lo mismo, solo sobre lo aceptado (aceptación parcial). */
+  acceptedCostCents: number
+  acceptedProfitCents: number
 }
 
 const m2 = (a: number, b: number) => (a * b) / 1_000_000
@@ -126,13 +144,21 @@ export function effectiveItem<T extends ItemLike>(i: T): T {
     shelves: 0,
     dividers: 0,
     back: null,
-    doors: { ...i.doors, count: 0, hinges: [] },
-    drawers: { ...i.drawers, count: 0, slideHardwareId: null },
+    doors: { ...i.doors, count: 0, hinges: [], regulationCents: 0 },
+    drawers: { ...i.drawers, count: 0, slideHardwareId: null, handleHardwareId: null },
   }
 }
 
-/** m² por panel (ya multiplicado por la cantidad). */
-export function itemAreas(i: ItemLike) {
+/** Cajones con gola (madera y mano de obra extra). */
+const golaDrawers = (i: ItemLike) => (i.drawers.handle === 'gola' ? i.drawers.count : 0)
+/** Cajones con tirador del catálogo (uno por cajón). */
+const handleDrawers = (i: ItemLike) => (i.drawers.handle === 'tirador' || i.drawers.handle === undefined ? i.drawers.count : 0)
+
+/**
+ * m² por panel (ya multiplicado por la cantidad). `golaHeightMm`: madera de frente
+ * extra por cada cajón con gola (ancho × alto de gola).
+ */
+export function itemAreas(i: ItemLike, golaHeightMm = 0) {
   const q = i.quantity
   if (i.kind === 'tabla') {
     const structure = m2(i.widthMm, i.heightMm) * q
@@ -145,7 +171,8 @@ export function itemAreas(i: ItemLike) {
       (i.dividers ?? 0) * m2(i.heightMm, i.depthMm)) *
     q
   const hasFronts = i.doors.count + i.drawers.count > 0
-  const fronts = hasFronts ? m2(i.widthMm, i.heightMm) * q : 0
+  const gola = golaDrawers(i) * m2(i.widthMm, golaHeightMm)
+  const fronts = hasFronts ? (m2(i.widthMm, i.heightMm) + gola) * q : 0
   const back = i.back ? m2(i.widthMm, i.heightMm) * q : 0
   return { structure, fronts, back, total: structure + fronts + back }
 }
@@ -164,8 +191,9 @@ export function computeQuote(
   const quoteItems = quote.items.map(effectiveItem)
   // 1) m² con desperdicio por material y por mueble.
   const byMaterial = new Map<string, Record<string, number>>()
+  const golaH = rates.golaHeightMm ?? 0
   for (const item of quoteItems) {
-    const a = itemAreas(item)
+    const a = itemAreas(item, golaH)
     const parts: [PanelLike | null, number][] = [
       [item.structure, a.structure],
       [item.fronts, a.fronts],
@@ -203,13 +231,16 @@ export function computeQuote(
   const price = (id: string | null) => (id ? (catalog.hardware.get(id)?.priceCents ?? 0) : 0)
   const items: ItemBreakdown[] = quoteItems.map((i) => {
     const q = i.quantity
-    const a = itemAreas(i)
+    const a = itemAreas(i, golaH)
     const hingeUnits = i.doors.hinges.reduce((s, h) => s + h.qty, 0)
     const otherUnits = i.hardware.reduce((s, h) => s + h.qty, 0)
+    const handleId = i.drawers.handleHardwareId ?? null
+    const handleUnits = handleId ? handleDrawers(i) : 0
     const hardwareCents =
       round(
         i.doors.hinges.reduce((s, h) => s + h.qty * price(h.hardwareId), 0) +
           i.drawers.count * price(i.drawers.slideHardwareId) +
+          handleUnits * price(handleId) +
           i.hardware.reduce((s, h) => s + h.qty * price(h.hardwareId), 0) +
           i.linearExtras.reduce((s, h) => s + h.meters * price(h.hardwareId), 0),
       ) *
@@ -222,11 +253,13 @@ export function computeQuote(
       round(a.total * rates.laborPerM2Cents) +
       (i.doors.count * rates.laborPerDoorCents +
         i.drawers.count * rates.laborPerDrawerCents +
-        (hingeUnits + otherUnits) * rates.laborPerHardwareUnitCents) *
+        golaDrawers(i) * (rates.laborPerGolaCents ?? 0) +
+        (hingeUnits + otherUnits + handleUnits) * rates.laborPerHardwareUnitCents) *
         q
     const laborCents = i.laborCents ?? laborSuggestedCents
     const materialCents = materialCost[i.id] ?? 0
-    const computedCents = materialCents + cutCents + edgeCents + hardwareCents + laborCents + i.complexityCents
+    const regulationCents = i.doors.regulationCents ?? 0
+    const computedCents = materialCents + cutCents + edgeCents + hardwareCents + laborCents + i.complexityCents + regulationCents
     return {
       id: i.id,
       m2: Math.round(a.total * 100) / 100,
@@ -237,6 +270,7 @@ export function computeQuote(
       laborSuggestedCents,
       laborCents,
       complexityCents: i.complexityCents,
+      regulationCents,
       computedCents,
       totalCents: i.finalPriceCents ?? computedCents,
     }
@@ -260,6 +294,10 @@ export function computeQuote(
   const acceptedTotalCents = allAccepted ? totalCents : acceptedSub + round((acceptedSub * quote.vatBp) / 10000)
 
   const materialsTotal = sheets.reduce((s, x) => s + x.costCents, 0)
+  // Ganancia estimada: lo cobrado sin IVA menos lo que se compra (la mano de obra es del taller).
+  const costOf = (b: ItemBreakdown) => b.materialCents + b.cutCents + b.edgeCents + b.hardwareCents
+  const costCents = items.reduce((s, b) => s + costOf(b), 0)
+  const acceptedCostCents = allAccepted ? costCents : items.filter((_, idx) => quote.items[idx].accepted).reduce((s, b) => s + costOf(b), 0)
   return {
     items,
     sheets,
@@ -273,5 +311,9 @@ export function computeQuote(
     // Seña sobre lo que el cliente aceptó (si aceptó todo, es el total).
     depositCents: round((acceptedTotalCents * quote.depositBp) / 10000),
     multiplierRefCents: rates.materialsMultiplier > 0 ? round(materialsTotal * rates.materialsMultiplier) : 0,
+    costCents,
+    profitCents: subtotalCents - costCents,
+    acceptedCostCents,
+    acceptedProfitCents: (allAccepted ? subtotalCents : acceptedSub) - acceptedCostCents,
   }
 }

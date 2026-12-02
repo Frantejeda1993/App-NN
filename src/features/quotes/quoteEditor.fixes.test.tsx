@@ -76,6 +76,20 @@ describe('editor de presupuestos — revisión', () => {
     expect(screen.queryByText(/otro socio cambió/i)).not.toBeInTheDocument()
   })
 
+  it('si solo cambia la hora del servidor (confirmación de la escritura), no hay falso conflicto', async () => {
+    const api = new FakeDataApi()
+    const q = api.seedQuote({ title: 'Mesa' })
+    renderApp(`/presupuestos/${q.id}`, api)
+    await userEvent.type(await screen.findByLabelText(/^título/i), ' grande')
+    // Firestore confirma la hora estimada: otra updatedAt, mismo rev (nadie más guardó).
+    act(() => {
+      api.seedQuote(dataOf(api.quotes.get(q.id)!) as never, q.id)
+    })
+    expect(screen.queryByText(/otro socio cambió/i)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /guardar presupuesto/i }))
+    await waitFor(() => expect(api.quotes.get(q.id)!.title).toBe('Mesa grande'))
+  })
+
   it('dos guardados sobre la misma versión: el segundo se rechaza (concurrencia optimista)', async () => {
     const api = new FakeDataApi()
     const q = api.seedQuote({ title: 'Cocina' })

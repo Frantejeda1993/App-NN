@@ -79,6 +79,14 @@ tocaste `firestore.rules`, también `npm run test:rules` (o el CI, que corre con
   ancho = largo, alto = ancho, espesor = `structure.thicknessMm`; `effectiveItem` ignora puertas,
   cajones, estantes, divisiones y trasera). `doors.layout` = `horizontal` (lado a lado) o
   `vertical` (una sobre otra): solo cambia la vista 3D y la descripción, no el precio.
+- **Cajones** (`drawers.handle`): `tirador` (del catálogo, `handleHardwareId`, uno por cajón),
+  `gola` (suma `golaHeightMm` de madera de frente y `laborPerGolaCents` de mano de obra por cajón,
+  ambas en Tarifas), `push` o `ninguno`. **Puertas**: `doors.regulationCents` = importe a mano por
+  regulación (del renglón, no × cantidad).
+- **Ganancia estimada** (`computeQuote` → `costCents` / `profitCents` y sus versiones `accepted*`):
+  subtotal sin IVA − (placas + corte + cantos + herrajes). La mano de obra cuenta como ganancia.
+- **Conflictos al editar un presupuesto**: se detectan por `rev`, nunca por `updatedAt` (la hora
+  estimada → confirmada de Firestore daba falsos conflictos).
 - **Panel de la billetera** (`src/domain/dashboard.ts`): lo de cada uno = saldo inicial +
   proyectos − gastos generales + aportes − retiros + deuda del taller + reparto. Control: la suma
   de todos = cajas − gastos pendientes. Saldos iniciales en `settings/opening`.
@@ -113,6 +121,10 @@ Todo está en `src/index.css`:
 - Actualizaciones inmutables; nada de `console.log` en la app; manejar errores con
   `notifyError` / `notifyWrite` (`src/lib/notify.ts`). Escrituras: `WriteResult.committed` puede
   quedar pendiente sin conexión; no esperarla para navegar.
+- Formularios de edición: `useUnsavedChanges(dirty)` (`src/lib`) avisa al salir con cambios sin
+  guardar; llamar `allowLeave()` antes de navegar al guardar o cancelar. Necesita el router "de
+  datos" (`createHashRouter` en `main.tsx`, `createMemoryRouter` en `renderApp`).
+- Materiales `favorite`: aparecen primero (grupo «Favoritos») al elegir material del mueble.
 - Botones que crean algo: guardia contra doble envío (`useRef`). Formularios: validar con zod y
   mostrar el error junto al campo.
 - Tests junto al código (`*.test.ts(x)`), con `renderApp` + `FakeDataApi`. TDD para lógica nueva.
