@@ -154,6 +154,61 @@ export const MovementDataSchema = MovementBaseSchema.superRefine((m, ctx) => {
   })
 export type MovementData = z.infer<typeof MovementDataSchema>
 
+/**
+ * Lo que junta el formulario de un movimiento, tal cual (los selects vacíos son
+ * ''), con las elecciones que no se guardan: si el gasto está pendiente, quién lo
+ * pagó y si se reparte entre proyectos.
+ */
+export interface MovementDraft {
+  type: MovementType
+  /** Gasto todavía sin pagar (solo gastos). */
+  pending: boolean
+  /** Gasto pagado desde una caja o del bolsillo de un socio (solo gastos pagados). */
+  payer: 'box' | 'member'
+  /** Gasto de proyecto repartido entre varios proyectos. */
+  splitMode: boolean
+  amountCents: number
+  date: string
+  description: string
+  category: string
+  boxId: string | null
+  toBoxId: string | null
+  paidBy: string | null
+  memberEmail: string | null
+  projectId: string | null
+  projectSplits: { projectId: string; amountCents: number }[]
+  generalExpenseId: string | null
+}
+
+/**
+ * El movimiento con solo los campos que lleva su tipo: el resto queda en nulo
+ * (o vacío), aunque el formulario los tenga cargados de antes. Sin validar:
+ * después pasa por `MovementDataSchema`, que exige los que sí corresponden.
+ */
+export function shapeMovement(d: MovementDraft): MovementData {
+  const isExpense = d.type === 'gasto_proyecto' || d.type === 'gasto_general'
+  const pending = isExpense && d.pending
+  const split = d.type === 'gasto_proyecto' && d.splitMode
+  // Un gasto lleva caja solo si ya se pagó desde una caja; el reparto nunca; el resto, siempre.
+  const usesBox = isExpense ? !pending && d.payer === 'box' : d.type !== 'reparto'
+  const orNull = (v: string | null) => v || null
+  return {
+    type: d.type,
+    status: pending ? 'pendiente_pago' : 'pagado',
+    amountCents: d.amountCents,
+    date: d.date,
+    description: d.description,
+    category: isExpense ? d.category : '',
+    boxId: usesBox ? orNull(d.boxId) : null,
+    toBoxId: d.type === 'transferencia' ? orNull(d.toBoxId) : null,
+    paidBy: isExpense && !pending && d.payer === 'member' ? orNull(d.paidBy) : null,
+    memberEmail: MEMBER_MOVEMENT_TYPES.includes(d.type) ? orNull(d.memberEmail) : null,
+    projectId: d.type === 'cobro' || (d.type === 'gasto_proyecto' && !split) ? orNull(d.projectId) : null,
+    projectSplits: split ? d.projectSplits : [],
+    generalExpenseId: d.type === 'gasto_general' ? orNull(d.generalExpenseId) : null,
+  }
+}
+
 /** Campos que maneja la capa de datos (no el formulario). */
 export const MovementControlSchema = z.object({
   version: z.number().int().min(1),

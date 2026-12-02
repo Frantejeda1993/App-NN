@@ -5,7 +5,7 @@ import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import type { Box, GeneralExpense, Member, Project } from '@/data/api'
 import { todayIso } from '@/domain/dates'
 import { formatEuros, parseEuros } from '@/domain/money'
-import { MEMBER_MOVEMENT_TYPES, MovementDataSchema, type MovementData, type MovementType } from '@/model'
+import { MEMBER_MOVEMENT_TYPES, MovementDataSchema, shapeMovement, type MovementData, type MovementType } from '@/model'
 import { FORM_TYPES, TYPE_LABELS } from './labels'
 
 const toInput = (cents: number) => formatEuros(cents).replace(/\s?€/, '')
@@ -141,26 +141,24 @@ export function MovementForm({
       errs.projectSplits = 'Cada parte del reparto necesita un importe mayor a 0'
     }
 
-    // Un gasto usa caja solo si ya se pagó desde una caja; el resto de tipos siempre.
-    const usesBox = isExpense ? !pending && payer === 'box' : type !== 'reparto'
-    const data = {
+    // Qué campos lleva cada tipo lo decide el modelo; acá solo se junta lo cargado.
+    const data = shapeMovement({
       type,
-      status: isExpense && pending ? 'pendiente_pago' : 'pagado',
+      pending,
+      payer,
+      splitMode,
       amountCents: amountCents ?? 0,
       date,
       description,
-      category: isExpense ? category : '',
-      boxId: usesBox ? boxId || null : null,
-      toBoxId: type === 'transferencia' ? toBoxId || null : null,
-      paidBy: isExpense && !pending && payer === 'member' ? paidBy || null : null,
-      memberEmail: usesMember ? memberEmail || null : null,
-      projectId: type === 'cobro' || (type === 'gasto_proyecto' && !splitMode) ? projectId || null : null,
-      projectSplits:
-        type === 'gasto_proyecto' && splitMode
-          ? splits.map((r, i) => ({ projectId: r.projectId, amountCents: splitCents[i] ?? 0 }))
-          : [],
-      generalExpenseId: type === 'gasto_general' ? generalExpenseId || null : null,
-    }
+      category,
+      boxId,
+      toBoxId,
+      paidBy,
+      memberEmail,
+      projectId,
+      projectSplits: splits.map((r, i) => ({ projectId: r.projectId, amountCents: splitCents[i] ?? 0 })),
+      generalExpenseId,
+    })
     const parsed = MovementDataSchema.safeParse(data)
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {

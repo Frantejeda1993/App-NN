@@ -714,10 +714,10 @@
     "semantic_hash": "1485d0e9c8bba40290282481d5554b66"
   },
   "src/features/wallet/MovementForm.tsx": {
-    "mtime": 1794611652.1870382,
-    "seen": 1796247646.0147407,
-    "ast_hash": "594a3845f71a9b8cf2aa93c4c613412a",
-    "semantic_hash": "594a3845f71a9b8cf2aa93c4c613412a"
+    "mtime": 1796249653.4868283,
+    "seen": 1796249709.7681603,
+    "ast_hash": "4c50aae65226aff8a361050266b45637",
+    "semantic_hash": ""
   },
   "src/features/wallet/MovementNewPage.tsx": {
     "mtime": 1794611652.1870382,
@@ -876,10 +876,10 @@
     "semantic_hash": "d4db08d33c1a9669aad99a1b6f49ca20"
   },
   "src/model/wallet.ts": {
-    "mtime": 1794611652.1935453,
-    "seen": 1796247862.096815,
-    "ast_hash": "69e804e62617705d9b54a9271fe64b61",
-    "semantic_hash": "69e804e62617705d9b54a9271fe64b61"
+    "mtime": 1796249635.5685267,
+    "seen": 1796249709.768226,
+    "ast_hash": "872ef84404f148f0280c06f3c483b5e5",
+    "semantic_hash": ""
   },
   "src/pages/ComingSoonPage.tsx": {
     "mtime": 1794073624.159261,
@@ -1161,6 +1161,12 @@
     "mtime": 1796249036.3086114,
     "seen": 1796249258.8144417,
     "ast_hash": "2c3356eb8df3b882f2a9ed5a0cfaac91",
+    "semantic_hash": ""
+  },
+  "src/model/movementShape.test.ts": {
+    "mtime": 1796249618.5734804,
+    "seen": 1796249709.7682183,
+    "ast_hash": "37182a4c09f8b28891cbcece17fd87bc",
     "semantic_hash": ""
   }
 }
