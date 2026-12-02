@@ -6,6 +6,7 @@ import { Card, Field, Input } from '@/components/ui/form'
 import { useData, useMyEmail } from '@/data/DataProvider'
 import { useEdgeBanding, useHardware, useMaterials, useServiceRates, useTemplates } from '@/data/hooks'
 import { EXCEL_TEMPLATE_NAMES, excelSeed, excelTemplates, pricePerM2Cents } from '@/domain/catalog'
+import { itemFronts } from '@/domain/item'
 import { formatEuros, parseEuros } from '@/domain/money'
 import { notifyError, notifyWrite } from '@/lib/notify'
 import { cn } from '@/lib/utils'
@@ -381,7 +382,7 @@ function TemplatesTab() {
                 <div>
                   <p className="text-sm font-medium">{t.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {[t.category, `${t.item.widthMm}×${t.item.heightMm}×${t.item.depthMm} mm`, `${t.item.doors.count} puertas`, `${t.item.drawers.count} cajones`]
+                    {[t.category, `${t.item.widthMm}×${t.item.heightMm}×${t.item.depthMm} mm`, `${itemFronts(t.item).doors} puertas`, `${itemFronts(t.item).drawers} cajones`]
                       .filter(Boolean)
                       .join(' · ')}
                   </p>

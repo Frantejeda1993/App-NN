@@ -61,8 +61,8 @@ export function QuoteItemRow({
               {it.kind === 'tabla' ? 'Tabla · ' : ''}
               {itemMeasures(it)}
               {it.kind !== 'tabla' && ' mm'}
-              {it.kind !== 'tabla' && it.doors.count > 0 && ` · ${doorsLabel(it)}`}
-              {it.kind !== 'tabla' && drawersLabel(it) && ` · ${drawersLabel(it)}`}
+              {doorsLabel(it) && ` · ${doorsLabel(it)}`}
+              {drawersLabel(it) && ` · ${drawersLabel(it)}`}
             </p>
           </button>
         </div>

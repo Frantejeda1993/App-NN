@@ -131,4 +131,22 @@ describe('Furniture3DView', () => {
     await userEvent.click(button)
     expect(screen.getByRole('button', { name: /cerrar puertas/i })).toHaveAttribute('aria-pressed', 'true')
   })
+
+  it('una tabla con puertas cargadas de cuando era mueble no ofrece abrir puertas', async () => {
+    vi.resetModules()
+    vi.doMock('./Furniture3D', () => ({ default: () => <canvas data-testid="scene" /> }))
+    vi.stubGlobal('WebGLRenderingContext', function WebGLRenderingContext() {})
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ getExtension: () => null } as unknown as RenderingContext)
+    const { Furniture3DView: View } = await import('./Furniture3DView')
+
+    render(
+      <View
+        items={[{ key: 'a', item: draft({ kind: 'tabla', doors: { count: 2 }, drawers: { count: 3 } }) }]}
+        materialName={() => undefined}
+      />,
+    )
+
+    expect(await screen.findByTestId('scene')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /abrir puertas/i })).not.toBeInTheDocument()
+  })
 })

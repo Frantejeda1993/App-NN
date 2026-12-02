@@ -4,7 +4,7 @@
  * Se calcula en mm y se devuelve en metros (la escala de three.js).
  */
 import type { FurnitureItem } from '@/model'
-import { drawerTotal } from './quote'
+import { canonicalItem } from './item'
 
 export type PieceKind = 'tabla' | 'lateral' | 'techo' | 'base' | 'trasera' | 'estante' | 'division' | 'puerta' | 'cajon' | 'cajon_caja'
 
@@ -51,7 +51,8 @@ export function materialColor(name: string | undefined): string {
 
 const m = (mm: number) => mm / 1000
 
-export function furnitureBoxes(item: ItemGeometry, nameOf: NameOf, opts: { open?: boolean } = {}): Box3[] {
+export function furnitureBoxes(raw: ItemGeometry, nameOf: NameOf, opts: { open?: boolean } = {}): Box3[] {
+  const item = canonicalItem(raw)
   const W = item.widthMm
   const H = item.heightMm
   const D = item.depthMm
@@ -92,7 +93,7 @@ export function furnitureBoxes(item: ItemGeometry, nameOf: NameOf, opts: { open?
   const f = item.fronts.thicknessMm
   const zFront = D + f / 2
   const doors = item.doors.count
-  const drawers = drawerTotal(item)
+  const drawers = item.drawers.total
   const sideBySide = item.drawers.layout === 'horizontal' && drawers > 1
   // Uno al lado de otro ocupan una sola fila de alto; uno sobre otro, una fila por cajón.
   const rows = sideBySide ? 1 : drawers

@@ -2,6 +2,7 @@ import { DoorOpen, DoorClosed } from 'lucide-react'
 import { Suspense, lazy, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { layoutItems } from '@/domain/furniture3d'
+import { itemFronts } from '@/domain/item'
 import type { FurnitureItem } from '@/model'
 import { cn } from '@/lib/utils'
 
@@ -51,7 +52,7 @@ export function Furniture3DView({
       ).map((l) => ({ key: items[l.index].key, label: items[l.index].label, offsetX: l.offsetX, boxes: l.boxes })),
     [items, materialName, open],
   )
-  const hasDoors = items.some((i) => i.item.doors.count > 0 || i.item.drawers.count > 0)
+  const hasDoors = items.some((i) => itemFronts(i.item).hasFronts)
 
   return (
     <div className={cn('relative h-80 w-full overflow-hidden rounded-lg border border-border bg-muted/40', className)}>

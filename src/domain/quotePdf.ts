@@ -7,7 +7,8 @@ import type { FurnitureItem, QuoteData } from '@/model'
 import { formatDateEs } from './dates'
 import { formatEuros } from './money'
 import { formatPercent } from './percent'
-import { drawerGroups, type CatalogLike, type QuoteTotals } from './quote'
+import { canonicalItem, type CanonicalDrawers, type ItemShape } from './item'
+import type { CatalogLike, QuoteTotals } from './quote'
 
 export interface PdfRow {
   description: string
@@ -62,18 +63,17 @@ export function quotePdfModel({
   const partial = quote.items.some((i) => !i.accepted) || quote.freeLines.some((l) => !l.accepted)
   const showExcluded = partial && quote.status !== 'borrador'
 
-  const rows: PdfRow[] = quote.items.map((i, idx) => {
+  const rows: PdfRow[] = quote.items.map((raw, idx) => {
+    const i = canonicalItem(raw)
     const material = i.structure.materialId ? catalog.materials.get(i.structure.materialId)?.name : undefined
-    const detail = (
-      i.kind === 'tabla'
-        ? ['Tabla', material]
-        : [
-            material,
-            doorsLabel(i),
-            drawersLabel(i),
-            i.shelves > 0 && plural(i.shelves, 'estante', 'estantes'),
-          ]
-    )
+    // Una tabla canónica ya no tiene puertas, cajones ni estantes: solo se nombra.
+    const detail = [
+      i.kind === 'tabla' && 'Tabla',
+      material,
+      describeDoors(i.doors),
+      describeDrawers(i.drawers),
+      i.shelves > 0 && plural(i.shelves, 'estante', 'estantes'),
+    ]
       .filter(Boolean)
       .join(' · ')
     return {
@@ -136,11 +136,15 @@ export function itemMeasures(i: DescribableItem): string {
     : `${i.widthMm} × ${i.heightMm} × ${i.depthMm}`
 }
 
-/** "2 puertas" o "2 puertas (una sobre otra)"; vacío si no tiene. */
-export function doorsLabel(i: Pick<FurnitureItem, 'doors'>): string {
-  if (i.doors.count === 0) return ''
-  const base = plural(i.doors.count, 'puerta', 'puertas')
-  return i.doors.layout === 'vertical' && i.doors.count > 1 ? `${base} (una sobre otra)` : base
+/** "2 puertas" o "2 puertas (una sobre otra)"; vacío si no tiene (una tabla nunca tiene). */
+export function doorsLabel(i: ItemShape): string {
+  return describeDoors(canonicalItem(i).doors)
+}
+
+function describeDoors(d: { count: number; layout?: 'horizontal' | 'vertical' }): string {
+  if (d.count === 0) return ''
+  const base = plural(d.count, 'puerta', 'puertas')
+  return d.layout === 'vertical' && d.count > 1 ? `${base} (una sobre otra)` : base
 }
 
 const HANDLE_TEXT = { gola: 'gola', push: 'push', ninguno: 'sin tirador' } as const
@@ -150,12 +154,14 @@ const GROUP_HANDLE_TEXT = { tirador: 'con tirador', gola: 'con gola', push: 'pus
  * "3 cajones", "3 cajones (gola)", "2 cajones (uno al lado de otro)",
  * "4 cajones: 2 con gola, 1 con tirador, 1 push"…; vacío si no tiene.
  */
-export function drawersLabel(i: Pick<FurnitureItem, 'drawers'>): string {
-  const groups = drawerGroups(i)
-  const total = groups.reduce((s, g) => s + g.count, 0)
+export function drawersLabel(i: ItemShape): string {
+  return describeDrawers(canonicalItem(i).drawers)
+}
+
+function describeDrawers({ groups, total, layout }: CanonicalDrawers): string {
   if (total === 0) return ''
   const base = plural(total, 'cajón', 'cajones')
-  const side = i.drawers.layout === 'horizontal' && total > 1 ? 'uno al lado de otro' : ''
+  const side = layout === 'horizontal' && total > 1 ? 'uno al lado de otro' : ''
   if (groups.length > 1) {
     const parts = groups.map((g) => `${g.count} ${GROUP_HANDLE_TEXT[g.handle]}`).join(', ')
     return `${side ? `${base} (${side})` : base}: ${parts}`

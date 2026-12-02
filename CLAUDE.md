@@ -76,16 +76,21 @@ tocaste `firestore.rules`, también `npm run test:rules` (o el CI, que corre con
 - **Concurrencia:** presupuestos y proyectos llevan `rev`; toda escritura va por `updateWithRev`
   (sube `rev` en 1 y las reglas lo exigen). Un presupuesto y su proyecto se guardan en un lote.
 - **Ítems del presupuesto** (`FurnitureItemSchema`): `kind` = `mueble` o `tabla` (pieza suelta:
-  ancho = largo, alto = ancho, espesor = `structure.thicknessMm`; `effectiveItem` ignora puertas,
-  cajones, estantes, divisiones y trasera). `doors.layout` = `horizontal` (lado a lado) o
+  ancho = largo, alto = ancho, espesor = `structure.thicknessMm`; sin puertas, cajones, estantes,
+  divisiones ni trasera aunque hayan quedado cargados). `doors.layout` = `horizontal` (lado a lado) o
   `vertical` (una sobre otra): solo cambia la vista 3D y la descripción, no el precio.
 - **Cajones** (`drawers.handle`): `tirador` (del catálogo, `handleHardwareId`, uno por cajón),
   `gola` (suma `golaHeightMm` de madera de frente y `laborPerGolaCents` de mano de obra por cajón,
   ambas en Tarifas), `push` o `ninguno`. `drawers.layout` = `vertical` (uno sobre otro) u
   `horizontal` (uno al lado de otro: la gola usa el ancho de cada cajón). `drawers.groups` =
   cajones con características distintas (cantidad, guía, tirador); si hay grupos mandan ellos y
-  el total es la suma: usar siempre `drawerGroups(i)` / `drawerTotal(i)` de `src/domain/quote.ts`. **Puertas**: `doors.regulationCents` = importe a mano por
-  regulación (del renglón, no × cantidad).
+  el total es la suma. **Puertas**: `doors.regulationCents` = importe a mano por regulación (del
+  renglón, no × cantidad).
+- **Ítem canónico** (`src/domain/item.ts`): precio, compras, PDF y 3D leen el ítem por
+  `canonicalItem(i)` (tabla sin frentes; cajones siempre como `drawers.groups` + `drawers.total`, sin
+  los campos sueltos). Las funciones públicas reciben el ítem guardado y lo convierten adentro; la UI
+  que solo muestra usa `itemFronts(i)`. Nunca leer `drawers.count` ni preguntar por `kind` para
+  saber si hay frentes; solo los editores trabajan sobre la forma guardada.
 - **Ganancia estimada** (`computeQuote` → `costCents` / `profitCents` y sus versiones `accepted*`):
   subtotal sin IVA − (placas + corte + cantos + herrajes). La mano de obra cuenta como ganancia.
 - **Conflictos al editar un presupuesto**: se detectan por `rev`, nunca por `updatedAt` (la hora
