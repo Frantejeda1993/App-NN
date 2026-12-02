@@ -161,7 +161,7 @@ export class FakeDataApi implements DataApi {
 
   updateClient(id: string, next: ClientData, by: string) {
     const prev = this.clients.get(id)
-    if (!prev) throw new Error('no existe')
+    if (!prev) return this.denied(id, 'no existe')
     this.clients.set(id, { ...ClientDataSchema.parse(next), ...this.stamp(by, prev), id })
     return this.done(id)
   }
@@ -400,7 +400,8 @@ export class FakeDataApi implements DataApi {
         return this.done(id)
       },
       update: (id: string, next: T, by: string) => {
-        const prev = map.get(id)!
+        const prev = map.get(id)
+        if (!prev) return this.denied(id, 'no existe')
         map.set(id, { ...schema.parse(next), ...this.stamp(by, prev), id } as Stored<T>)
         return this.done(id)
       },
@@ -433,6 +434,7 @@ export class FakeDataApi implements DataApi {
     return this.watch(() => cb({ rates: this.serviceRates, exists: this.serviceRatesExist }))
   }
 
+  // Ajustes: crear o actualizar lo decide la capa de datos según su estado (como el adapter real).
   saveServiceRates(next: ServiceRates) {
     this.serviceRates = ServiceRatesSchema.parse(next)
     this.serviceRatesExist = true

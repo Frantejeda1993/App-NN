@@ -76,7 +76,7 @@ function OpeningEditor({ boxes, members, state }: { boxes: Box[]; members: Membe
     submitting.current = true
     setBusy(true)
     try {
-      notifyWrite(api.saveOpeningBalances(parsed.data, state.exists, me), 'Configuración inicial guardada')
+      notifyWrite(api.saveOpeningBalances(parsed.data, me), 'Configuración inicial guardada')
     } catch (e) {
       notifyError(e)
     } finally {

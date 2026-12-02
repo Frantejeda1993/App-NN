@@ -101,36 +101,43 @@ function warnUnreadable(total: number, read: number, what: string, effect: strin
   )
 }
 
-/** Colección completa en tiempo real, validada y ordenada por nombre. */
+/**
+ * Colección completa en tiempo real, validada y ordenada por nombre. Los
+ * documentos ilegibles se avisan en pantalla (`items`: «cliente(s)», …).
+ */
 function watchList<S extends z.ZodType>(
   db: Firestore,
   path: string,
   schema: S,
-  what: string,
+  names: { what: string; items: string },
   cb: (items: Stored<z.output<S>>[]) => void,
 ) {
   return onSnapshot(
     collection(db, path),
     (snap) => {
       const list = snap.docs.map((d) => toStored(schema, d)).filter((x) => x !== null)
+      warnUnreadable(snap.size, list.length, names.items, '')
       cb(list.sort((a, b) => byName(a as unknown as { name: string }, b as unknown as { name: string })))
     },
-    onError(what),
+    onError(names.what),
   )
 }
 
+/** Documentos de ajustes: si existen se sabe por la propia lectura en vivo (sirve sin conexión). */
+type SettingsDoc = (typeof SETTINGS_DOCS)[keyof typeof SETTINGS_DOCS]
+
 export function createFirestoreDataApi(db: Firestore): DataApi {
+  // Lo último que dijo la lectura en vivo de cada documento de ajustes. Sin leer
+  // todavía se crea (las pantallas siempre leen antes de guardar); después del
+  // primer guardado la escritura local ya lo marca como existente.
+  const exists = new Map<SettingsDoc, boolean>()
+  const saveSettings = <S extends z.ZodType>(id: SettingsDoc, schema: S, next: z.output<S>, by: string) =>
+    exists.get(id)
+      ? updateDocument(db, COLLECTIONS.settings, id, schema, next, by)
+      : createDocument(db, COLLECTIONS.settings, schema, next as z.input<S>, by, id)
+
   return {
-    watchClients(cb) {
-      return onSnapshot(
-        collection(db, COLLECTIONS.clients),
-        (snap) => {
-          const list = snap.docs.map((d) => toStored(ClientDataSchema, d)).filter((c) => c !== null)
-          cb(list.sort(byName))
-        },
-        onError('clientes'),
-      )
-    },
+    watchClients: (cb) => watchList(db, COLLECTIONS.clients, ClientDataSchema, { what: 'clientes', items: 'cliente(s)' }, cb),
 
     watchClient(id, cb) {
       return onSnapshot(doc(db, COLLECTIONS.clients, id), (snap) => cb(toStored(ClientDataSchema, snap)), onError('cliente'))
@@ -169,6 +176,7 @@ export function createFirestoreDataApi(db: Firestore): DataApi {
           let parsed = WorkshopSettingsSchema.safeParse(raw)
           // Un reparto por defecto inválido no debe borrar el resto de los ajustes.
           if (!parsed.success) parsed = WorkshopSettingsSchema.safeParse({ ...raw, defaultShares: null })
+          exists.set(SETTINGS_DOCS.workshop, snap.exists())
           cb({
             settings: parsed.success ? parsed.data : WorkshopSettingsSchema.parse({}),
             exists: snap.exists(),
@@ -195,13 +203,7 @@ export function createFirestoreDataApi(db: Firestore): DataApi {
       return onSnapshot(doc(db, COLLECTIONS.projects, id), (snap) => cb(toStored(ProjectDataSchema, snap)), onError('proyecto'))
     },
 
-    watchBoxes(cb) {
-      return onSnapshot(
-        collection(db, COLLECTIONS.boxes),
-        (snap) => cb(snap.docs.map((d) => toStored(BoxDataSchema, d)).filter((b) => b !== null).sort(byName)),
-        onError('cajas'),
-      )
-    },
+    watchBoxes: (cb) => watchList(db, COLLECTIONS.boxes, BoxDataSchema, { what: 'cajas', items: 'caja(s)' }, cb),
 
     createBox(input, by) {
       return createDocument(db, COLLECTIONS.boxes, BoxDataSchema, input, by)
@@ -239,13 +241,8 @@ export function createFirestoreDataApi(db: Firestore): DataApi {
       return { id, committed }
     },
 
-    watchGeneralExpenses(cb) {
-      return onSnapshot(
-        collection(db, COLLECTIONS.generalExpenses),
-        (snap) => cb(snap.docs.map((d) => toStored(GeneralExpenseDataSchema, d)).filter((g) => g !== null).sort(byName)),
-        onError('gastos generales'),
-      )
-    },
+    watchGeneralExpenses: (cb) =>
+      watchList(db, COLLECTIONS.generalExpenses, GeneralExpenseDataSchema, { what: 'gastos generales', items: 'gasto(s) general(es)' }, cb),
 
     createGeneralExpense(input, by) {
       return createDocument(db, COLLECTIONS.generalExpenses, GeneralExpenseDataSchema, input, by)
@@ -334,16 +331,16 @@ export function createFirestoreDataApi(db: Firestore): DataApi {
       return addContact(db, client, input, nextContactAt, by)
     },
 
-    watchMaterials: (cb) => watchList(db, COLLECTIONS.materials, MaterialDataSchema, 'materiales', cb),
+    watchMaterials: (cb) => watchList(db, COLLECTIONS.materials, MaterialDataSchema, { what: 'materiales', items: 'material(es)' }, cb),
     createMaterial: (input, by) => createDocument(db, COLLECTIONS.materials, MaterialDataSchema, input, by),
     updateMaterial: (id, next, by) => updateDocument(db, COLLECTIONS.materials, id, MaterialDataSchema, next, by),
-    watchEdgeBanding: (cb) => watchList(db, COLLECTIONS.edgeBanding, EdgeBandingDataSchema, 'cantos', cb),
+    watchEdgeBanding: (cb) => watchList(db, COLLECTIONS.edgeBanding, EdgeBandingDataSchema, { what: 'cantos', items: 'canto(s)' }, cb),
     createEdgeBanding: (input, by) => createDocument(db, COLLECTIONS.edgeBanding, EdgeBandingDataSchema, input, by),
     updateEdgeBanding: (id, next, by) => updateDocument(db, COLLECTIONS.edgeBanding, id, EdgeBandingDataSchema, next, by),
-    watchHardware: (cb) => watchList(db, COLLECTIONS.hardware, HardwareDataSchema, 'herrajes', cb),
+    watchHardware: (cb) => watchList(db, COLLECTIONS.hardware, HardwareDataSchema, { what: 'herrajes', items: 'herraje(s)' }, cb),
     createHardware: (input, by) => createDocument(db, COLLECTIONS.hardware, HardwareDataSchema, input, by),
     updateHardware: (id, next, by) => updateDocument(db, COLLECTIONS.hardware, id, HardwareDataSchema, next, by),
-    watchTemplates: (cb) => watchList(db, COLLECTIONS.templates, TemplateDataSchema, 'plantillas', cb),
+    watchTemplates: (cb) => watchList(db, COLLECTIONS.templates, TemplateDataSchema, { what: 'plantillas', items: 'plantilla(s)' }, cb),
     createTemplate: (input, by) => createDocument(db, COLLECTIONS.templates, TemplateDataSchema, input, by),
     updateTemplate: (id, next, by) => updateDocument(db, COLLECTIONS.templates, id, TemplateDataSchema, next, by),
     deleteTemplate(id) {
@@ -357,17 +354,14 @@ export function createFirestoreDataApi(db: Firestore): DataApi {
         doc(db, COLLECTIONS.settings, SETTINGS_DOCS.services),
         (snap) => {
           const parsed = ServiceRatesSchema.safeParse(snap.data() ?? {})
+          exists.set(SETTINGS_DOCS.services, snap.exists())
           cb({ rates: parsed.success ? parsed.data : ServiceRatesSchema.parse({}), exists: snap.exists() })
         },
         onError('tarifas'),
       )
     },
 
-    saveServiceRates(next, exists, by) {
-      return exists
-        ? updateDocument(db, COLLECTIONS.settings, SETTINGS_DOCS.services, ServiceRatesSchema, next, by)
-        : createDocument(db, COLLECTIONS.settings, ServiceRatesSchema, next, by, SETTINGS_DOCS.services)
-    },
+    saveServiceRates: (next, by) => saveSettings(SETTINGS_DOCS.services, ServiceRatesSchema, next, by),
 
     watchMyPrefs(email, cb) {
       return onSnapshot(
@@ -388,11 +382,7 @@ export function createFirestoreDataApi(db: Firestore): DataApi {
       return { id, committed }
     },
 
-    saveWorkshopSettings(next, exists, by) {
-      return exists
-        ? updateDocument(db, COLLECTIONS.settings, SETTINGS_DOCS.workshop, WorkshopSettingsSchema, next, by)
-        : createDocument(db, COLLECTIONS.settings, WorkshopSettingsSchema, next, by, SETTINGS_DOCS.workshop)
-    },
+    saveWorkshopSettings: (next, by) => saveSettings(SETTINGS_DOCS.workshop, WorkshopSettingsSchema, next, by),
 
     watchOpeningBalances(cb) {
       return onSnapshot(
@@ -405,16 +395,13 @@ export function createFirestoreDataApi(db: Firestore): DataApi {
               duration: Infinity,
             })
           }
+          exists.set(SETTINGS_DOCS.opening, snap.exists())
           cb({ opening: parsed.success ? parsed.data : OpeningBalancesSchema.parse({}), exists: snap.exists() })
         },
         onError('configuración inicial'),
       )
     },
 
-    saveOpeningBalances(next, exists, by) {
-      return exists
-        ? updateDocument(db, COLLECTIONS.settings, SETTINGS_DOCS.opening, OpeningBalancesSchema, next, by)
-        : createDocument(db, COLLECTIONS.settings, OpeningBalancesSchema, next, by, SETTINGS_DOCS.opening)
-    },
+    saveOpeningBalances: (next, by) => saveSettings(SETTINGS_DOCS.opening, OpeningBalancesSchema, next, by),
   }
 }

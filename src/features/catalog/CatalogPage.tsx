@@ -76,7 +76,7 @@ export function CatalogPage() {
       for (const c of committed) c.catch(notifyError)
       // No pisar tarifas ya guardadas: solo completa el corte/canteado si nunca se configuró.
       if (!rates.exists || rates.rates.cutAndEdgePerM2Cents === ServiceRatesSchema.parse({}).cutAndEdgePerM2Cents) {
-        api.saveServiceRates({ ...rates.rates, ...seed.services }, rates.exists, me).committed.catch(notifyError)
+        api.saveServiceRates({ ...rates.rates, ...seed.services }, me).committed.catch(notifyError)
       }
       // Si todas las altas se rechazan, el catálogo sigue vacío: se puede reintentar.
       void Promise.allSettled(committed).then((results) => {
@@ -280,7 +280,7 @@ function RatesForm({ state }: { state: { rates: ServiceRates; exists: boolean } 
           }
           setError(null)
           try {
-            notifyWrite(api.saveServiceRates(parsed.data, state.exists, me), 'Tarifas guardadas')
+            notifyWrite(api.saveServiceRates(parsed.data, me), 'Tarifas guardadas')
           } catch (err) {
             notifyError(err)
           }

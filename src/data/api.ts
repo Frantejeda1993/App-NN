@@ -147,11 +147,12 @@ export interface DataApi {
     nextContactAt: string | null,
     by: string,
   ): WriteResult
-  saveWorkshopSettings(next: WorkshopSettings, exists: boolean, by: string): WriteResult
+  /** Crea o actualiza según lo que la capa de datos ya leyó (no hace falta decir si existe). */
+  saveWorkshopSettings(next: WorkshopSettings, by: string): WriteResult
 
   /** Configuración inicial de la billetera (saldos de arranque). */
   watchOpeningBalances(cb: (state: OpeningState) => void): Unsubscribe
-  saveOpeningBalances(next: OpeningBalances, exists: boolean, by: string): WriteResult
+  saveOpeningBalances(next: OpeningBalances, by: string): WriteResult
 
   /** Preferencias del usuario (`null` = todavía no tiene). Solo las propias. */
   watchMyPrefs(email: string, cb: (prefs: UserPrefs | null) => void): Unsubscribe
@@ -168,7 +169,7 @@ export interface DataApi {
   createHardware(input: z.input<typeof HardwareDataSchema>, by: string): WriteResult
   updateHardware(id: string, next: HardwareData, by: string): WriteResult
   watchServiceRates(cb: (state: ServiceRatesState) => void): Unsubscribe
-  saveServiceRates(next: ServiceRates, exists: boolean, by: string): WriteResult
+  saveServiceRates(next: ServiceRates, by: string): WriteResult
 
   // ---- plantillas de mueble ----
   watchTemplates(cb: (items: Template[]) => void): Unsubscribe

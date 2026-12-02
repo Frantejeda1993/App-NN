@@ -60,7 +60,7 @@ export function SettingsPage() {
           className="flex flex-col gap-4"
           onSubmit={handleSubmit((v) => {
             try {
-              notifyWrite(api.saveWorkshopSettings({ ...state.settings, ...v }, state.exists, me), 'Ajustes guardados')
+              notifyWrite(api.saveWorkshopSettings({ ...state.settings, ...v }, me), 'Ajustes guardados')
               // Lo guardado pasa a ser la base: el formulario deja de estar "sucio"
               // y vuelve a seguir los cambios del servidor (p. ej. de otro socio).
               reset(v)
@@ -186,7 +186,7 @@ function DefaultSharesCard() {
           setError(null)
           try {
             notifyWrite(
-              api.saveWorkshopSettings({ ...state.settings, defaultShares: parsed.shares }, state.exists, me),
+              api.saveWorkshopSettings({ ...state.settings, defaultShares: parsed.shares }, me),
               'Reparto por defecto guardado',
             )
             setValue(null)
