@@ -101,6 +101,11 @@ tocaste `firestore.rules`, también `npm run test:rules` (o el CI, que corre con
 - **Campo nuevo en un documento** ⇒ actualizar esquema zod, `firestore.rules` (listas `hasOnly`),
   `FakeDataApi`, tests de reglas, y **publicar las reglas antes de desplegar la app**
   (`npx firebase deploy --only firestore:rules`): el CI prueba las reglas pero no las publica.
+  Esa lista vale para campos de **primer nivel**. Lo que va dentro de listas (los ítems del
+  presupuesto con sus puertas y cajones, líneas libres, ajustes) **solo lo valida el esquema zod**:
+  las reglas solo miran que sea una lista y su largo (no recorren elementos por el tope de
+  evaluación de Firestore). Un campo nuevo dentro de un ítem: esquema, `FakeDataApi` si hace falta,
+  y nada en `firestore.rules`.
 
 ## Sistema de diseño («Taller»)
 
