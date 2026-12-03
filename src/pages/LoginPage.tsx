@@ -34,12 +34,12 @@ export function LoginPage() {
         <p className="mt-2 text-sm text-muted-foreground">Proyectos, billetera y presupuestos del taller.</p>
 
         {status === 'notMember' && rejectedEmail && (
-          <p role="alert" className="mt-6 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+          <p role="alert" className="mt-6 rounded-md bg-destructive/10 bw:bg-transparent bw:ring-1 bw:ring-destructive p-3 text-sm text-destructive">
             {rejectedEmail} no tiene acceso. Pedile a un socio que te agregue a la lista de miembros.
           </p>
         )}
         {status === 'error' && (
-          <div role="alert" className="mt-6 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+          <div role="alert" className="mt-6 rounded-md bg-destructive/10 bw:bg-transparent bw:ring-1 bw:ring-destructive p-3 text-sm text-destructive">
             No se pudo verificar tu acceso (¿sin conexión?).{' '}
             <button className="font-medium underline" onClick={retry}>
               Reintentar
@@ -47,7 +47,7 @@ export function LoginPage() {
           </div>
         )}
         {error && (
-          <p role="alert" className="mt-6 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+          <p role="alert" className="mt-6 rounded-md bg-destructive/10 bw:bg-transparent bw:ring-1 bw:ring-destructive p-3 text-sm text-destructive">
             {error}
           </p>
         )}

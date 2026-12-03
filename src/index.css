@@ -11,6 +11,13 @@
  * Tipografía: Calistoga (títulos, calidez artesanal) + Inter (interfaz y números).
  * Todos los colores son tokens: nunca valores sueltos en los componentes.
  */
+/*
+ * `bw:` aplica solo en blanco y negro. Sirve para cambiar los tintes translúcidos
+ * (`bg-primary/12`, `border-primary/40`…), que sobre negro serían grises, por
+ * blanco o negro puros.
+ */
+@custom-variant bw (&:where([data-theme='bw'], [data-theme='bw'] *));
+
 @theme inline {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: 'Calistoga', Georgia, 'Times New Roman', serif;
@@ -131,39 +138,42 @@
 }
 
 /*
- * Blanco y negro: como el oscuro pero sin nogal, solo negro, blanco y grises (sin
- * croma). Contraste texto/fondo ≥ 4,5:1 en todo. Como los estados (éxito, aviso,
- * peligro) quedan en grises parecidos, la información nunca puede depender solo del
- * color: los badges llevan texto, los importes signo, el ítem activo del menú una barra.
+ * Blanco y negro: fondo negro y todo lo demás blanco, sin grises ni croma (máximo
+ * contraste, 21:1). Lo que se distinguía por tono (texto apagado, bordes, estados de
+ * éxito, aviso y peligro) queda igual: la información nunca puede depender solo del
+ * color. Los badges llevan texto, los importes signo, el ítem activo del menú una
+ * barra y lo elegido un borde.
  */
 :root[data-theme='bw'] {
   --shadow-tint: 0 0 0;
-  --background: oklch(0.16 0 0);
-  --foreground: oklch(0.96 0 0);
-  --card: oklch(0.2 0 0);
-  --muted: oklch(0.26 0 0);
-  --muted-foreground: oklch(0.76 0 0);
-  --border: oklch(0.33 0 0);
-  --input: oklch(0.46 0 0);
+  --background: oklch(0 0 0);
+  --foreground: oklch(1 0 0);
+  --card: oklch(0 0 0);
+  --muted: oklch(0 0 0);
+  --muted-foreground: oklch(1 0 0);
+  --border: oklch(1 0 0);
+  --input: oklch(1 0 0);
 
-  --primary: oklch(0.96 0 0);
-  --primary-foreground: oklch(0.13 0 0);
-  --secondary: oklch(0.82 0 0);
-  --secondary-foreground: oklch(0.13 0 0);
-  --accent: oklch(0.3 0 0);
-  --accent-foreground: oklch(0.98 0 0);
+  --primary: oklch(1 0 0);
+  --primary-foreground: oklch(0 0 0);
+  --secondary: oklch(1 0 0);
+  --secondary-foreground: oklch(0 0 0);
+  /* Hover y selección: se invierte (blanco con texto negro). */
+  --accent: oklch(1 0 0);
+  --accent-foreground: oklch(0 0 0);
 
-  --destructive: oklch(0.9 0 0);
-  --destructive-foreground: oklch(0.13 0 0);
-  --success: oklch(0.84 0 0);
-  --warning: oklch(0.88 0 0);
-  --ring: oklch(0.96 0 0);
+  --destructive: oklch(1 0 0);
+  --destructive-foreground: oklch(0 0 0);
+  --success: oklch(1 0 0);
+  --warning: oklch(1 0 0);
+  --ring: oklch(1 0 0);
 
-  --sidebar: oklch(0.11 0 0);
-  --sidebar-foreground: oklch(0.96 0 0);
-  --sidebar-muted: oklch(0.76 0 0);
-  --sidebar-accent: oklch(0.22 0 0);
-  --sidebar-border: oklch(0.24 0 0);
+  --sidebar: oklch(0 0 0);
+  --sidebar-foreground: oklch(1 0 0);
+  --sidebar-muted: oklch(1 0 0);
+  /* El ítem activo lleva texto blanco encima: el fondo sigue negro (lo marca la barra). */
+  --sidebar-accent: oklch(0 0 0);
+  --sidebar-border: oklch(1 0 0);
   --sidebar-primary: oklch(1 0 0);
   color-scheme: dark;
 }

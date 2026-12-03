@@ -95,7 +95,7 @@ function OpeningEditor({ boxes, members, state }: { boxes: Box[]; members: Membe
       </Card>
 
       {changedByOther && (
-        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p role="alert" className="rounded-lg bg-destructive/10 bw:bg-transparent bw:ring-1 bw:ring-destructive px-3 py-2 text-sm text-destructive">
           Otro socio cambió la configuración inicial. Recargá la página para ver sus cambios antes de guardar.
         </p>
       )}

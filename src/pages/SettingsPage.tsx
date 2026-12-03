@@ -166,7 +166,7 @@ function DefaultSharesCard() {
         Con esta participación arranca cada proyecto nuevo. Después se puede cambiar en cada uno.
       </p>
       {discarded && (
-        <p role="note" className="mb-3 rounded-lg bg-warning/12 p-3 text-sm text-warning ring-1 ring-inset ring-warning/25">
+        <p role="note" className="mb-3 rounded-lg bg-warning/12 p-3 text-sm text-warning ring-1 ring-inset ring-warning/25 bw:bg-transparent bw:ring-warning">
           El reparto guardado incluía a un socio que ya no está activo, así que se usa partes iguales. Revisalo y guardalo de nuevo.
         </p>
       )}
@@ -233,7 +233,7 @@ function ThemeCard() {
               key={c}
               className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent has-[:checked]:font-medium has-[:checked]:text-accent-foreground"
             >
-              <input type="radio" name="theme" value={c} checked={choice === c} onChange={() => setChoice(c)} />
+              <input type="radio" className="accent-current" name="theme" value={c} checked={choice === c} onChange={() => setChoice(c)} />
               {THEME_LABELS[c]}
             </label>
           ))}

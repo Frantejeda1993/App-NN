@@ -130,12 +130,15 @@ Todo está en `src/index.css`:
   `input`, `primary`, `secondary`, `accent`, `destructive`, `success`, `warning`, `ring`,
   `sidebar-*`. **Nunca** clases de paleta sueltas (`amber-600`, `emerald-500`…) ni hex en componentes.
 - **Modos de color**: cada token tiene tres versiones según `data-theme` en `<html>`: `light`,
-  `dark` y `bw` (blanco y negro: oscuro sin nogal, solo grises, sin croma). En Ajustes se elige
+  `dark` y `bw` (blanco y negro: fondo negro y todo lo demás blanco, sin grises). En Ajustes se elige
   Automático (por defecto: sigue `prefers-color-scheme`), Claro, Oscuro o Blanco y negro; se guarda
   en `localStorage` (`taller-theme`, por dispositivo). `public/theme-init.js` lo aplica antes del
   primer pintado (archivo propio: la CSP no admite scripts en línea) y `src/lib/theme.ts` después;
-  si cambiás la clave o los valores, cambiá los dos. En `bw` éxito/aviso/peligro son grises
-  parecidos: **ninguna información solo por color** (texto, signo, ícono o barra además del color).
+  si cambiás la clave o los valores, cambiá los dos. En `bw` éxito/aviso/peligro son todos blancos:
+  **ninguna información solo por color** (texto, signo, ícono o barra además del color). Los tintes
+  translúcidos (`bg-primary/12`, `border-primary/40`, `hover:bg-primary/90`) sobre negro dan gris:
+  donde se usen, agregar la variante `bw:` (definida en `index.css`) con blanco o negro puros, p. ej.
+  `bw:bg-transparent bw:ring-current` (como en `Badge`).
   La vista 3D conserva los colores de los materiales (es contenido, no interfaz).
 - **Tipografía**: `font-display` = Calistoga (los `h1` la usan solos; títulos de diálogo y marca),
   `font-sans` = Inter (todo lo demás). Fuentes empaquetadas con `@fontsource` (no Google Fonts:

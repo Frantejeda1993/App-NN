@@ -189,7 +189,7 @@ function Kpi({
   strong?: boolean
 }) {
   return (
-    <Card className={cn(strong && 'border-primary/40 bg-primary/5')}>
+    <Card className={cn(strong && 'border-primary/40 bg-primary/5 bw:border-2 bw:border-primary bw:bg-transparent')}>
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className={cn('mt-1 text-lg font-semibold tabular-nums sm:text-xl', tone === 'warning' && 'text-warning')}>
         {value}
