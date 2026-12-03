@@ -128,8 +128,15 @@ Todo está en `src/index.css`:
 
 - **Colores solo por token**: `background`, `card`, `foreground`, `muted(-foreground)`, `border`,
   `input`, `primary`, `secondary`, `accent`, `destructive`, `success`, `warning`, `ring`,
-  `sidebar-*`. Cada token tiene versión clara y oscura (`prefers-color-scheme`). **Nunca** clases
-  de paleta sueltas (`amber-600`, `emerald-500`…) ni hex en componentes.
+  `sidebar-*`. **Nunca** clases de paleta sueltas (`amber-600`, `emerald-500`…) ni hex en componentes.
+- **Modos de color**: cada token tiene tres versiones según `data-theme` en `<html>`: `light`,
+  `dark` y `bw` (blanco y negro: oscuro sin nogal, solo grises, sin croma). En Ajustes se elige
+  Automático (por defecto: sigue `prefers-color-scheme`), Claro, Oscuro o Blanco y negro; se guarda
+  en `localStorage` (`taller-theme`, por dispositivo). `public/theme-init.js` lo aplica antes del
+  primer pintado (archivo propio: la CSP no admite scripts en línea) y `src/lib/theme.ts` después;
+  si cambiás la clave o los valores, cambiá los dos. En `bw` éxito/aviso/peligro son grises
+  parecidos: **ninguna información solo por color** (texto, signo, ícono o barra además del color).
+  La vista 3D conserva los colores de los materiales (es contenido, no interfaz).
 - **Tipografía**: `font-display` = Calistoga (los `h1` la usan solos; títulos de diálogo y marca),
   `font-sans` = Inter (todo lo demás). Fuentes empaquetadas con `@fontsource` (no Google Fonts:
   CSP y modo sin conexión). Números en tablas con cifras tabulares.
