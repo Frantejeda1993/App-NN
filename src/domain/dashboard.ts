@@ -3,12 +3,16 @@
  *
  * Reglas acordadas:
  * - Ganancia de un proyecto = cobros − gastos pagados − gastos pendientes de pago.
- * - Ganancias Y pérdidas se reparten según la participación del proyecto.
+ * - Ganancias Y pérdidas se reparten según la participación del proyecto, pero
+ *   solo cuando el proyecto está cerrado (finalizado, cobrado, cancelado o
+ *   archivado). Mientras sigue en curso es una ganancia ESTIMADA: se muestra
+ *   aparte y no entra en lo que le corresponde a cada uno.
+ * - Control: la suma de todos + lo estimado de proyectos en curso = dinero en
+ *   cajas − gastos pendientes de pago.
  * - Cada gasto general se reparte según el reparto de ese gasto.
  * - Lo que le corresponde a cada uno = saldo inicial + parte de proyectos − parte
  *   de gastos generales + aportes − retiros + lo que el taller le debe + lo que
  *   recibió del fondo del taller (reparto; al taller le resta).
- * - Control: la suma de todos = dinero en cajas − gastos pendientes de pago.
  */
 import { WORKSHOP_SHARE_KEY, allocateByWeights, type Shares } from './percent'
 import { memberDebts, projectAmount, type WalletMovement } from './wallet'
@@ -25,7 +29,8 @@ export interface OpeningLike {
 export interface DashboardInput {
   /** Emails de los socios (aparecen aunque estén en 0). */
   members: string[]
-  projects: { id: string; shares: Shares }[]
+  /** `status` falta = proyecto cerrado (se reparte), como antes de existir el estado. */
+  projects: { id: string; shares: Shares; status?: string }[]
   generalExpenses: { id: string; shares: Shares }[]
   movements: WalletMovement[]
   quotes: QuoteLike[]
@@ -51,6 +56,8 @@ export interface Allocation {
   /** Recibido del fondo del taller (+ socio, − taller). */
   reparto: number
   total: number
+  /** Ganancia (o pérdida) estimada de proyectos en curso: todavía no se reparte (no entra en `total`). */
+  estimated: number
 }
 
 const live = (movements: WalletMovement[]) => movements.filter((m) => !m.deleted)
@@ -84,7 +91,13 @@ function referencedProjects(movements: WalletMovement[]): Set<string> {
   return ids
 }
 
-const emptyAllocation = (): Allocation => ({ projects: 0, general: 0, aportes: 0, retiros: 0, debt: 0, reparto: 0, total: 0 })
+const emptyAllocation = (): Allocation => ({ projects: 0, general: 0, aportes: 0, retiros: 0, debt: 0, reparto: 0, total: 0, estimated: 0 })
+
+/** Estados de proyecto en curso: su ganancia todavía no se reparte. */
+const IN_PROGRESS = new Set(['pendiente', 'en_proceso', 'entregado'])
+
+/** El proyecto ya se cerró: su ganancia se reparte entre los socios y el taller. */
+export const isProjectClosed = (status: string | undefined) => status === undefined || !IN_PROGRESS.has(status)
 
 export function allocations(input: DashboardInput): Record<string, Allocation> {
   const out: Record<string, Allocation> = {}
@@ -101,12 +114,15 @@ export function allocations(input: DashboardInput): Record<string, Allocation> {
     a.retiros += o.retiros
   }
 
-  const known = new Map(input.projects.map((p) => [p.id, p.shares]))
+  const known = new Map(input.projects.map((p) => [p.id, p]))
   for (const id of new Set([...known.keys(), ...referencedProjects(input.movements)])) {
     const profit = projectProfit(id, input.movements)
     if (profit === 0) continue
-    // Un proyecto que ya no existe (o no se pudo leer) va al taller: así nunca se pierde dinero del cuadre.
-    for (const [k, v] of Object.entries(split(profit, known.get(id)))) get(k).projects += v
+    const project = known.get(id)
+    // En curso: ganancia estimada, todavía no se reparte. Un proyecto que ya no existe
+    // (o no se pudo leer) va al taller: así nunca se pierde dinero del cuadre.
+    const field = project && !isProjectClosed(project.status) ? 'estimated' : 'projects'
+    for (const [k, v] of Object.entries(split(profit, project?.shares))) get(k)[field] += v
   }
 
   const expenseShares = new Map(input.generalExpenses.map((g) => [g.id, g.shares]))

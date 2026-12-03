@@ -38,6 +38,7 @@ export function ProjectForm({
   members,
   initial,
   initialShares,
+  sharesLocked = false,
   submitLabel,
   onSubmit,
   onCancel,
@@ -46,6 +47,8 @@ export function ProjectForm({
   members: Member[]
   initial?: Partial<ProjectData>
   initialShares: Record<string, number>
+  /** Proyecto cerrado: la participación quedó fija (su ganancia ya se repartió con ella). */
+  sharesLocked?: boolean
   submitLabel: string
   onSubmit: (values: ProjectFormResult) => boolean
   onCancel?: () => void
@@ -133,7 +136,14 @@ export function ProjectForm({
         <Textarea id="project-notes" {...register('notes')} />
       </Field>
       <div className="md:col-span-2">
-        <SharesEditor members={members} value={shares} onChange={setShares} />
+        {sharesLocked ? (
+          <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+            La participación quedó fija al cerrar el proyecto: con ella se repartió la ganancia. Para cambiarla, volvé a
+            poner el proyecto en curso (pendiente, en proceso o entregado).
+          </p>
+        ) : (
+          <SharesEditor members={members} value={shares} onChange={setShares} />
+        )}
         {sharesError && (
           <p role="alert" className="mt-1 text-sm text-destructive">
             No se puede guardar: {sharesError}

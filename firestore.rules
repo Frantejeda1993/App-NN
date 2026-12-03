@@ -289,7 +289,9 @@ service cloud.firestore {
     match /auditLog/{logId} {
       allow read: if isMember();
       allow create: if isMember()
-        && request.resource.data.keys().hasOnly(['entity', 'entityId', 'version', 'action', 'before', 'after', 'by', 'at'])
+        && request.resource.data.keys().hasOnly(['entity', 'entityId', 'version', 'action', 'before', 'after', 'by', 'at', 'reason'])
+        && (!('reason' in request.resource.data)
+          || (request.resource.data.reason is string && request.resource.data.reason.size() <= 500))
         && request.resource.data.by == emailKey()
         && request.resource.data.at == request.time
         && request.resource.data.entity == 'movements'

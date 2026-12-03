@@ -41,6 +41,8 @@ export function useWalletTotals() {
       .filter(([k]) => k !== WORKSHOP_SHARE_KEY)
       .reduce((s, [, a]) => s + Math.max(0, a.debt), 0)
     const sumTotals = Object.values(alloc).reduce((s, a) => s + a.total, 0)
+    // Ganancia de proyectos en curso: todavía no se reparte (ver allocations).
+    const estimated = Object.values(alloc).reduce((s, a) => s + a.estimated, 0)
     const closed = new Set(projects.filter((p) => p.status === 'archivado' || p.status === 'cancelado').map((p) => p.id))
     const future = futureIncome(quotes, movements, closed, keptAcceptedIds(projects))
     const visible = projects.filter((p) => !closed.has(p.id))
@@ -55,6 +57,7 @@ export function useWalletTotals() {
       alloc,
       debts,
       sumTotals,
+      estimated,
       future,
       collection,
       fund: workshopFund(alloc),

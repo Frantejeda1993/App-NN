@@ -25,6 +25,8 @@ export { itemAreas } from './materialsList'
 
 interface PanelLike {
   materialId: string | null
+  /** Espesor (mm); falta en datos de prueba viejos. */
+  thicknessMm?: number
 }
 
 export interface ItemLike {
@@ -42,7 +44,7 @@ export interface ItemLike {
   structure: PanelLike
   back: PanelLike | null
   fronts: PanelLike
-  doors: { count: number; hinges: { hardwareId: string; qty: number }[]; regulationCents?: number }
+  doors: { count: number; layout?: 'horizontal' | 'vertical'; hinges: { hardwareId: string; qty: number }[]; regulationCents?: number }
   drawers: {
     count: number
     slideHardwareId: string | null
@@ -53,7 +55,8 @@ export interface ItemLike {
     /** Grupos de cajones distintos; si hay, mandan sobre count/guía/tirador. */
     groups?: DrawerGroupLike[]
   }
-  edgeBanding: { edgeBandingId: string | null; meters: number }
+  /** `percentBp` (si está) = parte de los bordes del mueble con canto; si no, `meters` a mano. */
+  edgeBanding: { edgeBandingId: string | null; meters: number; percentBp?: number | null }
   hardware: { hardwareId: string; qty: number }[]
   linearExtras: { hardwareId: string; meters: number }[]
   otherHardwareCents: number
@@ -146,6 +149,14 @@ export interface QuoteTotals {
   /** Lo mismo, solo sobre lo aceptado (aceptación parcial). */
   acceptedCostCents: number
   acceptedProfitCents: number
+  /**
+   * Desglose de cada mueble para lo aceptado (mismo orden que `items`). Igual a
+   * `items` salvo con aceptación parcial recalculada: ahí los aceptados tienen el
+   * precio calculado como si el presupuesto tuviera solo esos muebles.
+   */
+  acceptedItems: ItemBreakdown[]
+  /** Con aceptación parcial, los precios de lo aceptado se recalcularon. */
+  recalculated: boolean
 }
 
 /** Redondeo simétrico (lejos de 0): −2,5 → −3 igual que 2,5 → 3. */
@@ -158,6 +169,8 @@ export function computeQuote(
     adjustments: { amountCents: number }[]
     depositBp: number
     vatBp: number
+    /** Aceptación parcial: recalcular el precio de lo aceptado (placas solo de esos muebles). */
+    recalcAccepted?: boolean
   },
   catalog: CatalogLike,
   rates: RatesLike,
@@ -248,7 +261,25 @@ export function computeQuote(
   // Ganancia estimada: lo cobrado sin IVA menos lo que se compra (la mano de obra es del taller).
   const costOf = (b: ItemBreakdown) => b.materialCents + b.cutCents + b.edgeCents + b.hardwareCents
   const costCents = items.reduce((s, b) => s + costOf(b), 0)
-  const acceptedCostCents = allAccepted ? costCents : items.filter((_, idx) => quote.items[idx].accepted).reduce((s, b) => s + costOf(b), 0)
+  let acceptedCostCents = allAccepted ? costCents : items.filter((_, idx) => quote.items[idx].accepted).reduce((s, b) => s + costOf(b), 0)
+  let acceptedTotal = acceptedTotalCents
+  let acceptedSubtotal = allAccepted ? subtotalCents : acceptedSub
+  let acceptedBreakdown = items
+  const recalculated = !allAccepted && quote.recalcAccepted === true && quote.items.some((i) => i.accepted)
+  if (recalculated) {
+    // Con menos muebles cambia el aprovechamiento de las placas: se calcula de nuevo
+    // solo con lo aceptado. Los ajustes se prorratean igual que sin recalcular.
+    const sub = computeQuote(
+      { items: quote.items.filter((i) => i.accepted), freeLines: [], adjustments: [], depositBp: 0, vatBp: 0 },
+      catalog,
+      rates,
+    )
+    const byId = new Map(sub.items.map((b) => [b.id, b]))
+    acceptedBreakdown = items.map((b, idx) => (quote.items[idx].accepted ? (byId.get(b.id) ?? b) : b))
+    acceptedSubtotal = Math.max(0, sub.itemsCents + acceptedLines + acceptedAdjustments)
+    acceptedTotal = acceptedSubtotal + round((acceptedSubtotal * quote.vatBp) / 10000)
+    acceptedCostCents = sub.costCents
+  }
   return {
     items,
     sheets,
@@ -258,13 +289,15 @@ export function computeQuote(
     subtotalCents,
     vatCents,
     totalCents,
-    acceptedTotalCents,
+    acceptedTotalCents: acceptedTotal,
     // Seña sobre lo que el cliente aceptó (si aceptó todo, es el total).
-    depositCents: round((acceptedTotalCents * quote.depositBp) / 10000),
+    depositCents: round((acceptedTotal * quote.depositBp) / 10000),
     multiplierRefCents: rates.materialsMultiplier > 0 ? round(materialsTotal * rates.materialsMultiplier) : 0,
     costCents,
     profitCents: subtotalCents - costCents,
     acceptedCostCents,
-    acceptedProfitCents: (allAccepted ? subtotalCents : acceptedSub) - acceptedCostCents,
+    acceptedProfitCents: acceptedSubtotal - acceptedCostCents,
+    acceptedItems: acceptedBreakdown,
+    recalculated,
   }
 }

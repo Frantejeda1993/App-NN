@@ -81,7 +81,8 @@ export function quotePdfModel({
       detail,
       measures: itemMeasures(i),
       qty: String(i.quantity),
-      amount: eur(totals.items[idx]?.totalCents ?? 0),
+      // Con aceptación parcial recalculada, lo aceptado lleva su precio recalculado.
+      amount: eur(((showExcluded ? totals.acceptedItems : undefined) ?? totals.items)[idx]?.totalCents ?? 0),
       excluded: showExcluded && !i.accepted,
     }
   })

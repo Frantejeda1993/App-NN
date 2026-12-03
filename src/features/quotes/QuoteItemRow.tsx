@@ -9,6 +9,8 @@ import { Breakdown } from './QuoteParts'
 export interface QuoteItemRowProps {
   item: FurnitureItem
   breakdown: ItemBreakdown | undefined
+  /** Desglose recalculado con solo lo aceptado (aceptación parcial recalculada), si cambia. */
+  recalculated?: ItemBreakdown
   /** Muestra la casilla "aceptado" (presupuesto enviado). */
   acceptable: boolean
   /** Muestra editar / duplicar / quitar (borrador). */
@@ -27,7 +29,8 @@ export interface QuoteItemRowProps {
 /** Un mueble de la lista del presupuesto (con su desglose desplegable). */
 export function QuoteItemRow({
   item: it,
-  breakdown: b,
+  breakdown: original,
+  recalculated,
   acceptable,
   editable,
   isDraft,
@@ -39,6 +42,8 @@ export function QuoteItemRow({
   onDuplicate,
   onRemove,
 }: QuoteItemRowProps) {
+  const changed = recalculated && original && recalculated.totalCents !== original.totalCents
+  const b = changed ? recalculated : original
   return (
     <li className="py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -67,7 +72,14 @@ export function QuoteItemRow({
           </button>
         </div>
         <div className="flex items-center gap-1">
-          <span className="mr-2 text-sm font-medium tabular-nums">{formatEuros(b?.totalCents ?? 0)}</span>
+          <span className="mr-2 flex flex-col items-end text-sm font-medium tabular-nums">
+            {formatEuros(b?.totalCents ?? 0)}
+            {changed && (
+              <span className="text-xs font-normal text-muted-foreground">
+                Recalculado · antes <s>{formatEuros(original.totalCents)}</s>
+              </span>
+            )}
+          </span>
           <Button size="icon" variant="ghost" aria-label={`Ver ${it.name} en 3D`} onClick={onView3d}>
             <Box />
           </Button>

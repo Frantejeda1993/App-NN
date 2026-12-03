@@ -96,8 +96,22 @@ tocaste `firestore.rules`, también `npm run test:rules` (o el CI, que corre con
 - **Conflictos al editar un presupuesto**: se detectan por `rev`, nunca por `updatedAt` (la hora
   estimada → confirmada de Firestore daba falsos conflictos).
 - **Panel de la billetera** (`src/domain/dashboard.ts`): lo de cada uno = saldo inicial +
-  proyectos − gastos generales + aportes − retiros + deuda del taller + reparto. Control: la suma
-  de todos = cajas − gastos pendientes. Saldos iniciales en `settings/opening`.
+  proyectos − gastos generales + aportes − retiros + deuda del taller + reparto. La ganancia de un
+  proyecto **en curso** (pendiente, en proceso, entregado) no se reparte: va a `estimated`
+  («Ganancia estimada (en curso)», con la participación vigente) y pasa a `projects` al cerrarlo
+  (`isProjectClosed`); en un proyecto cerrado la participación ya no se edita. Control: la suma de
+  todos + lo estimado = cajas − gastos pendientes. Saldos iniciales en `settings/opening`.
+- **Aceptación parcial**: al pasar a `aceptado_parcial` se pregunta si recalcular; `recalcAccepted`
+  (del presupuesto) hace que `computeQuote` calcule lo aceptado solo con esos muebles
+  (`acceptedItems`, `recalculated`).
+- **Canto**: `edgeBanding.percentBp` = % de los bordes del mueble (`itemEdgeLengthMeters`, piezas de
+  la vista 3D sin trasera); `edgeMeters` lo pasa a metros. Sin porcentaje (ítems viejos) manda `meters`.
+- **Motivo del cambio**: `updateMovement(..., reason)` lo guarda en `auditLog.reason` (opcional).
+- **Lo que falta comprar** (`pendingPurchases`, `src/domain/shopping.ts`): líneas de la lista de
+  compras del presupuesto aceptado sin marcar como compradas (los herrajes a mano usan
+  `MANUAL_PURCHASE_KEY`). Registrarlas (`purchaseExpenses` → `createPurchaseExpense`) crea un gasto
+  de proyecto pendiente de pago por proveedor y marca las líneas en `purchased`, en un solo lote con
+  el `rev` del presupuesto. Se ofrece al registrar un cobro y desde la ficha del proyecto.
 - **Campo nuevo en un documento** ⇒ actualizar esquema zod, `firestore.rules` (listas `hasOnly`),
   `FakeDataApi`, tests de reglas, y **publicar las reglas antes de desplegar la app**
   (`npx firebase deploy --only firestore:rules`): el CI prueba las reglas pero no las publica.

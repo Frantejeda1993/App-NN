@@ -16,6 +16,8 @@ export const AuditLogSchema = z.object({
   after: z.record(z.string(), z.unknown()),
   by: emailKeySchema,
   at: timestampSchema,
+  /** Motivo del cambio escrito por quien lo hizo (opcional; en una baja, el motivo de la baja). */
+  reason: z.string().max(500).default(''),
 })
 export type AuditLog = z.infer<typeof AuditLogSchema>
 

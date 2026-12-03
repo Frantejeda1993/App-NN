@@ -10,6 +10,7 @@
  * - Por conjunto (`sheetsNeeded`): placas enteras por material, porque las placas
  *   se comparten entre muebles.
  */
+import { furnitureBoxes } from './furniture3d'
 import { canonicalItem, type CanonicalItem } from './item'
 import type { ItemLike } from './quote'
 
@@ -105,8 +106,44 @@ export function itemMaterials(raw: ItemLike, golaHeightMm = 0): ItemMaterials {
     ...i.hardware.map((h) => ({ hardwareId: h.hardwareId, qty: h.qty })),
     ...i.linearExtras.map((h) => ({ hardwareId: h.hardwareId, qty: h.meters })),
   ]
-  const edge = i.edgeBanding.edgeBandingId ? { edgeBandingId: i.edgeBanding.edgeBandingId, meters: i.edgeBanding.meters } : null
+  const edge = i.edgeBanding.edgeBandingId ? { edgeBandingId: i.edgeBanding.edgeBandingId, meters: edgeMeters(raw) } : null
   return { id: i.id, quantity: i.quantity, areas, panels, hardware, edge }
+}
+
+/** Piezas que no se cantean: la trasera y la caja interior del cajón. */
+const NO_EDGE = new Set(['trasera', 'cajon_caja'])
+
+/**
+ * Metros de borde de una unidad del mueble (100 % del canteado): el perímetro de
+ * la cara de cada pieza que se ve (laterales, techo, base, estantes, divisiones,
+ * puertas y frentes de cajón; una tabla, su contorno). Sale de las mismas piezas
+ * que la vista 3D.
+ */
+export function itemEdgeLengthMeters(raw: ItemLike): number {
+  // Las piezas de la vista 3D (espesores por defecto si faltan: 19 mm cuerpo y frentes).
+  const panel = (p: { materialId: string | null; thicknessMm?: number }, mm: number) => ({ materialId: p.materialId, thicknessMm: p.thicknessMm ?? mm })
+  const geometry = {
+    ...raw,
+    structure: panel(raw.structure, 19),
+    fronts: panel(raw.fronts, 19),
+    back: raw.back ? panel(raw.back, 3) : null,
+    doors: { ...raw.doors, layout: raw.doors.layout ?? 'horizontal' },
+  } as unknown as Parameters<typeof furnitureBoxes>[0]
+  const boxes = furnitureBoxes(geometry, () => undefined)
+  let total = 0
+  for (const b of boxes) {
+    if (NO_EDGE.has(b.kind)) continue
+    const [x, y] = [...b.size].sort((p, q) => q - p)
+    total += 2 * (x + y)
+  }
+  return total
+}
+
+/** Metros de canto por unidad del mueble: el % de sus bordes, o los metros escritos a mano (ítems viejos). */
+export function edgeMeters(raw: ItemLike): number {
+  const { percentBp, meters } = raw.edgeBanding
+  if (percentBp === null || percentBp === undefined) return meters
+  return Math.round(((itemEdgeLengthMeters(raw) * percentBp) / 10000) * 100) / 100
 }
 
 /** Placas enteras por material para un conjunto de ítems (solo materiales del catálogo). */

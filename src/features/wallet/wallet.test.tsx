@@ -254,10 +254,116 @@ describe('cobros y gastos en la ficha del proyecto', () => {
     expect(within(totals).getByText('Cobrado').nextSibling).toHaveTextContent('1500,00 €')
     expect(within(totals).getByText('Gastado').nextSibling).toHaveTextContent('600,00 €')
     expect(within(totals).getByText(/estimado vs\. real/i).nextSibling).toHaveTextContent('600,00 € / 500,00 €')
-    expect(screen.getByRole('list', { name: /movimientos del proyecto/i }).children).toHaveLength(3)
+    expect(screen.getByRole('list', { name: /ingresos del proyecto/i }).children).toHaveLength(1)
+    expect(screen.getByRole('list', { name: /gastos del proyecto/i }).children).toHaveLength(2)
     expect(screen.getByRole('link', { name: /registrar cobro/i })).toHaveAttribute(
       'href',
       `/billetera/nuevo?tipo=cobro&proyecto=${cocina.id}&volver=proyecto`,
     )
+  })
+})
+
+/** Proyecto con presupuesto aceptado: 1 placa de melamina (40 €, Maderas Sur) y 5 € de herrajes a mano. */
+function seedWithShopping() {
+  const base = seed()
+  const { api, cocina } = base
+  api.createMaterial(
+    { name: 'Melamina blanca', sheetWidthMm: 2000, sheetHeightMm: 1000, thicknessMm: 19, sheetPriceCents: 4000, wasteFactor: 1, supplier: 'Maderas Sur' },
+    'nacho@gmail.com',
+  )
+  const materialId = [...api.materials.keys()][0]
+  const q = api.seedQuote({
+    title: 'Cocina',
+    projectId: cocina.id,
+    status: 'aceptado',
+    items: [
+      {
+        id: 'i1', name: 'Bajo', widthMm: 1000, heightMm: 1000, depthMm: 250, back: null,
+        structure: { materialId, thicknessMm: 19 }, otherHardwareCents: 500, finalPriceCents: 10000,
+      },
+    ],
+  })
+  api.projects.set(cocina.id, { ...api.projects.get(cocina.id)!, acceptedQuoteId: q.id })
+  return { ...base, quoteId: q.id }
+}
+
+describe('cobro: lista de compras', () => {
+  it('al registrar un cobro ofrece registrar lo que falta comprar como gastos pendientes de pago', async () => {
+    const { api, efectivo, cocina, quoteId } = seedWithShopping()
+    renderApp('/billetera/nuevo', api)
+
+    await userEvent.type(await screen.findByLabelText(/importe/i), '1.000')
+    await userEvent.selectOptions(screen.getByLabelText(/proyecto/i), cocina.id)
+    await userEvent.selectOptions(screen.getByLabelText(/caja donde entra/i), efectivo.id)
+    await userEvent.click(screen.getByRole('button', { name: /registrar movimiento/i }))
+
+    const dialog = await screen.findByRole('dialog', { name: /gastos de la lista de compras/i })
+    expect(within(dialog).getByText(/melamina blanca/i)).toBeInTheDocument()
+    // Se destilda lo cargado a mano: queda solo la placa.
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /herrajes cargados a mano/i }))
+    await userEvent.click(within(dialog).getByRole('button', { name: /registrar como pendientes de pago \(40,00\s€\)/i }))
+
+    await waitFor(() => expect(movements(api).filter((m) => m.type === 'gasto_proyecto')).toHaveLength(1))
+    expect(movements(api).find((m) => m.type === 'gasto_proyecto')).toMatchObject({
+      status: 'pendiente_pago',
+      amountCents: 4000,
+      projectId: cocina.id,
+      boxId: null,
+      category: 'Materiales',
+    })
+    expect(api.quotes.get(quoteId)!.purchased).toEqual([expect.stringMatching(/^sheet:/)])
+  })
+
+  it('sin presupuesto aceptado, igual ofrece cargar un gasto nuevo del proyecto', async () => {
+    const { api, efectivo, cocina } = seed()
+    renderApp('/billetera/nuevo', api)
+    await userEvent.type(await screen.findByLabelText(/importe/i), '100')
+    await userEvent.selectOptions(screen.getByLabelText(/proyecto/i), cocina.id)
+    await userEvent.selectOptions(screen.getByLabelText(/caja donde entra/i), efectivo.id)
+    await userEvent.click(screen.getByRole('button', { name: /registrar movimiento/i }))
+
+    const dialog = await screen.findByRole('dialog', { name: /gastos de la lista de compras/i })
+    expect(within(dialog).getByText(/todavía no tiene un presupuesto aceptado/i)).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: /agregar gasto nuevo/i }))
+    await waitFor(() => expect(screen.getByLabelText(/^proyecto \*/i)).toHaveValue(cocina.id))
+  })
+
+  it('en el proyecto se ve lo pendiente de comprar y se registra desde ahí', async () => {
+    const { api, cocina } = seedWithShopping()
+    renderApp(`/proyectos/${cocina.id}`, api)
+
+    const toBuy = await screen.findByRole('list', { name: /pendiente de comprar/i })
+    expect(within(toBuy).getAllByRole('listitem')).toHaveLength(2)
+    const totals = screen.getByLabelText(/totales del proyecto/i)
+    expect(within(totals).getByText('Falta comprar').nextSibling).toHaveTextContent('45,00 €')
+
+    await userEvent.click(screen.getByRole('button', { name: /registrar como gastos/i }))
+    const dialog = await screen.findByRole('dialog', { name: /registrar compras como gastos/i })
+    await userEvent.click(within(dialog).getByRole('button', { name: /registrar como pendientes de pago/i }))
+
+    // Uno por proveedor: Maderas Sur y «Sin proveedor».
+    await waitFor(() => expect(movements(api)).toHaveLength(2))
+    expect(await screen.findByText(/ya se compró todo/i)).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: /gastos del proyecto/i }).children).toHaveLength(2)
+  })
+})
+
+describe('motivo del cambio', () => {
+  it('al editar un movimiento se puede dejar el motivo y queda en el historial', async () => {
+    const { api, efectivo, cocina } = seed()
+    const m = api.seedMovement({ type: 'cobro', amountCents: 10000, date: today, projectId: cocina.id, boxId: efectivo.id })
+    renderApp(`/billetera/movimientos/${m.id}`, api)
+
+    await userEvent.click(await screen.findByRole('button', { name: /editar/i }))
+    const amount = screen.getByLabelText(/importe/i)
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '120')
+    await userEvent.type(screen.getByLabelText(/motivo del cambio/i), 'Faltaba el IVA')
+    await userEvent.click(screen.getByRole('button', { name: /guardar cambios/i }))
+
+    await waitFor(() => expect(api.movements.get(m.id)!.amountCents).toBe(12000))
+    expect(api.history.get(m.id)!.at(-1)).toMatchObject({ action: 'update', reason: 'Faltaba el IVA' })
+    const history = await screen.findByRole('list', { name: /historial del movimiento/i })
+    expect(within(history).getByText(/faltaba el iva/i)).toBeInTheDocument()
   })
 })

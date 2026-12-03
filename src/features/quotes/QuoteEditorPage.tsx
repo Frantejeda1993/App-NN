@@ -8,6 +8,7 @@ import { useData, useMyEmail } from '@/data/DataProvider'
 import type { Client, Project, Quote, Template } from '@/data/api'
 import { useClients, useProjects, useQuote, useQuotes, useTemplates, useWorkshopSettings } from '@/data/hooks'
 import { formatDateEs, todayIso } from '@/domain/dates'
+import { formatEuros } from '@/domain/money'
 import { bpToPercent, percentToBp } from '@/domain/percent'
 import { computeQuote, type RatesLike } from '@/domain/quote'
 import { shoppingList, type ShoppingCatalog } from '@/domain/shopping'
@@ -143,10 +144,27 @@ function Editor({
   const project = projects.find((p) => p.id === draft.projectId) ?? null
   const client = clients.find((c) => c.id === (draft.clientId ?? project?.clientId))
 
-  const changeStatus = (to: QuoteStatus) => {
+  // Aceptación parcial: antes de pasar al estado, se pregunta si recalcular los precios
+  // de lo aceptado (con menos muebles cambia el aprovechamiento de las placas).
+  const [askRecalc, setAskRecalc] = useState(false)
+  const partialOptions = useMemo(
+    () =>
+      askRecalc
+        ? {
+            keep: computeQuote({ ...draft, recalcAccepted: false }, maps, rates).acceptedTotalCents,
+            recalc: computeQuote({ ...draft, recalcAccepted: true }, maps, rates).acceptedTotalCents,
+          }
+        : null,
+    [askRecalc, draft, maps, rates],
+  )
+
+  const changeStatus = (to: QuoteStatus, recalcAccepted?: boolean) => {
     if (itemEdit) return notifyError(new Error('Terminá de editar el mueble antes de cambiar el estado.'))
+    const someLeftOut = draft.items.some((i) => !i.accepted)
+    if (to === 'aceptado_parcial' && recalcAccepted === undefined && someLeftOut) return setAskRecalc(true)
     try {
-      write(applyStatus(draft, to, today), `Estado: ${STATUS_LABELS[to]}`)
+      const base = recalcAccepted === undefined ? draft : { ...draft, recalcAccepted }
+      write(applyStatus(base, to, today), `Estado: ${STATUS_LABELS[to]}`)
     } catch (e) {
       notifyError(e)
     }
@@ -442,6 +460,7 @@ function Editor({
                   key={it.id}
                   item={it}
                   breakdown={totals.items[i]}
+                  recalculated={totals.recalculated && it.accepted ? totals.acceptedItems[i] : undefined}
                   acceptable={acceptable}
                   editable={editable}
                   isDraft={draft.status === 'borrador'}
@@ -466,6 +485,52 @@ function Editor({
               refs={refs}
               materialName={materialName}
             />
+
+            <Dialog
+              open={askRecalc}
+              onClose={() => setAskRecalc(false)}
+              title="¿Recalcular los precios?"
+              footer={
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button variant="outline" onClick={() => setAskRecalc(false)}>
+                    Cancelar
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setAskRecalc(false)
+                      changeStatus('aceptado_parcial', false)
+                    }}
+                  >
+                    Mantener precios
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setAskRecalc(false)
+                      changeStatus('aceptado_parcial', true)
+                    }}
+                  >
+                    Recalcular
+                  </Button>
+                </div>
+              }
+            >
+              <div className="flex flex-col gap-2 text-sm">
+                <p>
+                  El cliente aceptó solo una parte. Con menos muebles el aprovechamiento de las placas cambia: podés
+                  recalcular el precio de lo aceptado o mantener el que tenía dentro del presupuesto completo.
+                </p>
+                {partialOptions && (
+                  <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-lg bg-muted/60 p-3 tabular-nums">
+                    <dt className="text-muted-foreground">Manteniendo los precios</dt>
+                    <dd className="text-right font-medium">{formatEuros(partialOptions.keep)}</dd>
+                    <dt className="text-muted-foreground">Recalculando</dt>
+                    <dd className="text-right font-medium">{formatEuros(partialOptions.recalc)}</dd>
+                  </dl>
+                )}
+                <p className="text-xs text-muted-foreground">Lo podés cambiar después desde el resumen.</p>
+              </div>
+            </Dialog>
 
             <Dialog open={view3d !== null} onClose={() => setView3d(null)} title={view3d ? `Vista 3D: ${view3d.title}` : ''}>
               {view3d && <Furniture3DView className="h-[70dvh]" items={view3d.items} materialName={materialName} />}
@@ -544,7 +609,13 @@ function Editor({
         <aside className="xl:sticky xl:top-4 xl:self-start">
           <Card>
             <h2 className="mb-2 font-semibold">Resumen</h2>
-            <QuoteSummary totals={totals} depositBp={draft.depositBp} partial={!allAccepted} />
+            <QuoteSummary
+              totals={totals}
+              depositBp={draft.depositBp}
+              partial={!allAccepted}
+              recalc={draft.recalcAccepted}
+              onRecalcChange={acceptable ? (recalcAccepted) => setDraft({ ...draft, recalcAccepted }) : undefined}
+            />
           </Card>
         </aside>
       </div>

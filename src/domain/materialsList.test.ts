@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FurnitureItemSchema } from '@/model'
-import { itemMaterials, sheetsNeeded } from './materialsList'
+import { edgeMeters, itemEdgeLengthMeters, itemMaterials, sheetsNeeded } from './materialsList'
 
 function item(over: Record<string, unknown> = {}) {
   return FurnitureItemSchema.parse({ id: 'i1', name: 'Bajo', widthMm: 1000, heightMm: 1000, depthMm: 500, ...over })
@@ -102,5 +102,27 @@ describe('sheetsNeeded', () => {
     const a = itemMaterials(item({ id: 'a', structure: { materialId: 'otro' }, back: null }))
     const b = itemMaterials(item({ id: 'b', structure: { materialId: null }, back: null }))
     expect(sheetsNeeded([a, b], materials)).toEqual([])
+  })
+})
+
+describe('canto como porcentaje del mueble', () => {
+  it('una tabla: el 100 % es su contorno', () => {
+    const t = item({ kind: 'tabla', widthMm: 1000, heightMm: 500, back: null })
+    expect(itemEdgeLengthMeters(t)).toBeCloseTo(3)
+    expect(edgeMeters({ ...t, edgeBanding: { edgeBandingId: 'pvc', meters: 0, percentBp: 5000 } })).toBe(1.5)
+  })
+
+  it('un mueble: laterales, techo y base (sin trasera); los frentes y estantes suman', () => {
+    // 1000 × 720 × 560, cuerpo de 19 mm: laterales 2 × 2·(0,72 + 0,56) + techo/base 2 × 2·(0,962 + 0,56).
+    const body = item({ widthMm: 1000, heightMm: 720, depthMm: 560 })
+    expect(itemEdgeLengthMeters(body)).toBeCloseTo(5.12 + 6.088)
+    expect(itemEdgeLengthMeters({ ...body, shelves: 1 })).toBeGreaterThan(itemEdgeLengthMeters(body))
+    expect(itemEdgeLengthMeters({ ...body, doors: { ...body.doors, count: 2 } })).toBeGreaterThan(itemEdgeLengthMeters(body))
+  })
+
+  it('el porcentaje manda; sin porcentaje se usan los metros escritos a mano (ítems viejos)', () => {
+    const t = item({ kind: 'tabla', widthMm: 1000, heightMm: 500 })
+    expect(itemMaterials({ ...t, edgeBanding: { edgeBandingId: 'pvc', meters: 7, percentBp: null } }).edge).toEqual({ edgeBandingId: 'pvc', meters: 7 })
+    expect(itemMaterials({ ...t, edgeBanding: { edgeBandingId: 'pvc', meters: 7, percentBp: 10000 } }).edge).toEqual({ edgeBandingId: 'pvc', meters: 3 })
   })
 })

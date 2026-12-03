@@ -42,6 +42,7 @@ import {
   createDocument,
   createMovement,
   createMovements,
+  createPurchaseExpense,
   deleteMovement,
   updateDocument,
   updateMovement,
@@ -287,6 +288,7 @@ export function createFirestoreDataApi(db: Firestore): DataApi {
               after: x.after ?? {},
               by: x.by,
               at: x.at?.toDate?.() ?? null,
+              reason: typeof x.reason === 'string' ? x.reason : '',
             }
           })
           cb(entries.sort((a, b) => a.version - b.version))
@@ -303,8 +305,12 @@ export function createFirestoreDataApi(db: Firestore): DataApi {
       return createMovements(db, distributionMovements(input), by)
     },
 
-    updateMovement(current, next, by) {
-      return updateMovement(db, current, next, by)
+    createPurchaseExpense(input, quote, by) {
+      return createPurchaseExpense(db, input, quote, by)
+    },
+
+    updateMovement(current, next, by, reason) {
+      return updateMovement(db, current, next, by, reason)
     },
 
     deleteMovement(current, reason, by) {

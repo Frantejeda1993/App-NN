@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Card } from '@/components/ui/form'
 import { useData, useMyEmail } from '@/data/DataProvider'
@@ -8,6 +8,8 @@ import { notifyError, notifyWrite } from '@/lib/notify'
 import { MOVEMENT_TYPES, type MovementType } from '@/model'
 import { DistributionForm } from './DistributionForm'
 import { MovementForm } from './MovementForm'
+import { useProjectPurchases } from '@/features/quotes/useProjectPurchases'
+import { PurchasesDialog } from './PurchasesDialog'
 import { useWalletNames } from './useWalletNames'
 import { useWalletTotals } from './useWalletTotals'
 import { Loading } from '@/components/ui/loading'
@@ -17,6 +19,9 @@ export function MovementNewPage() {
   const me = useMyEmail()
   const navigate = useNavigate()
   const [params] = useSearchParams()
+  // Cobro recién registrado: se ofrece registrar los gastos pendientes del proyecto.
+  const [afterCobro, setAfterCobro] = useState<{ projectId: string } | null>(null)
+  const purchases = useProjectPurchases(afterCobro?.projectId ?? '')
   const names = useWalletNames()
   const movements = useMovements()
   const generalExpenses = useGeneralExpenses()
@@ -74,7 +79,7 @@ export function MovementNewPage() {
           </Link>
         </Card>
       ) : (
-        <Card>
+        <Card key={params.toString()}>
           <MovementForm
             boxes={names.boxes!}
             members={names.members!}
@@ -95,7 +100,8 @@ export function MovementNewPage() {
             onSubmit={(data) => {
               try {
                 notifyWrite(api.createMovement(data, me), 'Movimiento registrado')
-                navigate(back, { replace: true })
+                if (data.type === 'cobro' && data.projectId) setAfterCobro({ projectId: data.projectId })
+                else navigate(back, { replace: true })
                 return true
               } catch (e) {
                 notifyError(e)
@@ -104,6 +110,25 @@ export function MovementNewPage() {
             }}
           />
         </Card>
+      )}
+      {afterCobro && purchases && (
+        <PurchasesDialog
+          open
+          title="¿Registrar gastos de la lista de compras?"
+          intro={`Cobro registrado en ${names.projectName(afterCobro.projectId)}.`}
+          projectId={afterCobro.projectId}
+          quote={purchases.quote}
+          pending={purchases.pending}
+          onAddNew={() => {
+            const pid = encodeURIComponent(afterCobro.projectId)
+            setAfterCobro(null)
+            navigate(`/billetera/nuevo?tipo=gasto_proyecto&proyecto=${pid}&volver=proyecto`, { replace: true })
+          }}
+          onClose={() => {
+            setAfterCobro(null)
+            navigate(back, { replace: true })
+          }}
+        />
       )}
     </section>
   )

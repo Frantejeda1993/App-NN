@@ -77,3 +77,23 @@ describe('ficha del proyecto: estado y presupuestos', () => {
     expect([...api.quotes.values()][0]).toMatchObject({ projectId: p.id, status: 'borrador' })
   })
 })
+
+describe('participación y ganancia estimada', () => {
+  it('en curso la participación se edita; al cerrar el proyecto queda fija', async () => {
+    const api = new FakeDataApi()
+    const raquel = api.seedClient({ name: 'Raquel' })
+    const p = api.seedProject({ title: 'Cocina', clientId: raquel.id, shares: SHARES, status: 'en_proceso' })
+    renderApp(`/proyectos/${p.id}`, api)
+
+    expect(await screen.findByText(/lo cobrado es ganancia estimada/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /editar/i }))
+    expect(screen.queryByText(/la participación quedó fija/i)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /cancelar/i }))
+
+    await userEvent.selectOptions(screen.getByLabelText(/cambiar estado/i), 'finalizado')
+    await waitFor(() => expect(api.projects.get(p.id)!.status).toBe('finalizado'))
+    expect(await screen.findByText(/ya se repartió con esta participación/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /editar/i }))
+    expect(screen.getByText(/la participación quedó fija/i)).toBeInTheDocument()
+  })
+})

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { QuoteDataSchema } from '@/model'
-import { orderText, shoppingList, type ShoppingCatalog } from './shopping'
+import { MANUAL_PURCHASE_KEY, orderText, pendingPurchases, purchaseExpenses, shoppingList, type ShoppingCatalog } from './shopping'
 
 const sup = (supplier: string, url = '') => ({ supplier, url })
 const catalog: ShoppingCatalog = {
@@ -79,5 +79,45 @@ describe('orderText', () => {
     const q = quote([{ structure: { materialId: 'm' }, edgeBanding: { edgeBandingId: 'canto', meters: 2.25 } }])
     const group = shoppingList(q, catalog).groups[0]
     expect(orderText(group, 'Placard')).toBe('Pedido Maderas Sur – Placard\n- Melamina blanca: 1 placa\n- Canto blanco: 2,25 m')
+  })
+})
+
+describe('lo que falta comprar', () => {
+  const q = quote([
+    {
+      structure: { materialId: 'm' },
+      doors: { count: 1, hinges: [{ hardwareId: 'hinge', qty: 2 }] },
+      edgeBanding: { edgeBandingId: 'canto', meters: 2 },
+      otherHardwareCents: 300,
+    },
+  ])
+  const list = shoppingList(q, catalog)
+
+  it('lista lo no comprado, con los herrajes a mano como una línea más', () => {
+    const all = pendingPurchases(list, [])
+    expect(all.map((p) => p.key).sort()).toEqual(['edge:canto', 'hw:hinge', MANUAL_PURCHASE_KEY, 'sheet:m'].sort())
+    expect(all.find((p) => p.key === MANUAL_PURCHASE_KEY)).toMatchObject({ amountCents: 300, supplier: 'Sin proveedor' })
+    expect(pendingPurchases(list, ['sheet:m', MANUAL_PURCHASE_KEY]).map((p) => p.key)).not.toContain('sheet:m')
+  })
+
+  it('un gasto pendiente de pago por proveedor, con lo que cubre', () => {
+    const out = purchaseExpenses(pendingPurchases(list, []), 'p1', '2026-12-03')
+    const maderas = out.find((e) => e.movement.description.includes('Maderas Sur'))!
+    expect(maderas.keys.sort()).toEqual(['edge:canto', 'sheet:m'])
+    expect(maderas.movement).toMatchObject({
+      type: 'gasto_proyecto',
+      status: 'pendiente_pago',
+      projectId: 'p1',
+      boxId: null,
+      paidBy: null,
+      category: 'Materiales',
+      amountCents: 4000 + 400,
+    })
+    expect(maderas.movement.description).toMatch(/Melamina blanca \(1 placa\)/)
+    expect(out).toHaveLength(3)
+  })
+
+  it('lo que no tiene precio no genera gasto', () => {
+    expect(purchaseExpenses([{ key: 'x', name: 'Gratis', supplier: 'A', qtyLabel: '', amountCents: 0 }], 'p1', '2026-12-03')).toEqual([])
   })
 })

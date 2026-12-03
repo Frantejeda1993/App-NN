@@ -26,6 +26,7 @@ import {
   createDocument,
   createMovement,
   createMovements,
+  createPurchaseExpense,
   deleteMovement,
   updateDocument,
   updateMovement,
@@ -438,6 +439,47 @@ describe('movimientos', () => {
     expect(log).toMatchObject({ action: 'update', by: NAHUEL })
     expect(log?.before).toMatchObject({ amountCents: 150000, version: 1 })
     expect(log?.after).toMatchObject({ amountCents: 160000, version: 2 })
+  })
+
+  it('el motivo del cambio queda en el auditLog; uno demasiado largo o no texto se rechaza', async () => {
+    const db = dbAs(NACHO)
+    const { id, committed } = createMovement(db, cobro, NACHO)
+    await committed
+    const current = await loadMovement(db, id)
+    await assertSucceeds(
+      updateMovement(db, current, { ...MovementDataSchema.parse(cobro), amountCents: 170000 }, NACHO, '  Importe mal cargado  ').committed,
+    )
+    expect((await getDoc(doc(db, 'auditLog', `${id}_v2`))).data()).toMatchObject({ action: 'update', reason: 'Importe mal cargado' })
+
+    const v2 = await loadMovement(db, id)
+    const after = { ...MovementDataSchema.parse(cobro), amountCents: 180000, version: 3, deleted: false, deletedReason: '' }
+    for (const reason of ['x'.repeat(501), 42]) {
+      const batch = writeBatch(db)
+      batch.update(doc(db, 'movements', id), { ...after, updatedBy: NACHO, updatedAt: serverTimestamp() })
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { id: _id, createdBy, createdAt, updatedBy, updatedAt, ...before } = v2 as Record<string, unknown>
+      batch.set(doc(db, 'auditLog', `${id}_v3`), {
+        entity: 'movements', entityId: id, version: 3, action: 'update', before, after, by: NACHO, at: serverTimestamp(), reason,
+      })
+      await assertFails(batch.commit())
+    }
+  })
+
+  it('un gasto de la lista de compras se registra junto con la marca de comprado; con rev viejo no se escribe nada', async () => {
+    const db = dbAs(NACHO)
+    const q = createDocument(db, 'quotes', QuoteDataSchema, { title: 'Cocina', status: 'aceptado' }, NACHO)
+    await q.committed
+    const base = QuoteDataSchema.parse({ title: 'Cocina', status: 'aceptado' })
+    const gasto = { type: 'gasto_proyecto', status: 'pendiente_pago', amountCents: 4000, date: '2026-11-07', projectId: 'p1', category: 'Materiales' } as const
+    const ok = createPurchaseExpense(db, gasto, { id: q.id, next: { ...base, purchased: ['sheet:m'] } }, NACHO)
+    await assertSucceeds(ok.committed)
+    expect((await getDoc(doc(db, 'quotes', q.id))).data()).toMatchObject({ purchased: ['sheet:m'], rev: 1 })
+    expect((await loadMovement(db, ok.id)).status).toBe('pendiente_pago')
+
+    // Con la versión vieja del presupuesto, ni el gasto ni la marca.
+    const stale = createPurchaseExpense(db, gasto, { id: q.id, next: { ...base, purchased: ['sheet:m', 'hw:x'] } }, NACHO)
+    await assertFails(stale.committed)
+    expect((await getDoc(doc(db, 'movements', stale.id))).exists()).toBe(false)
   })
 
   it('editar sin auditLog o saltando versiones se rechaza', async () => {

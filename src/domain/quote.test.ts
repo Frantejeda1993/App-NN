@@ -260,3 +260,51 @@ describe('computeQuote — totales', () => {
     expect(r.multiplierRefCents).toBe(0)
   })
 })
+
+describe('computeQuote — aceptación parcial recalculada', () => {
+  // Dos cajas de 1 m² de estructura + 1 m² de frente con puertas = 2 m² cada una.
+  // Juntas: 4 m² = 2 placas (80 €), 40 € cada una. Una sola: 2 m² = 1 placa (40 €).
+  // Con desperdicio 1,5: juntas 6 m² = 3 placas (120 €, 60 € c/u); sola 3 m² = 2 placas (80 €).
+  const box = (id: string, accepted: boolean) => item({ id, accepted, doors: { count: 1, hinges: [] } })
+
+  it('sin recalcular, lo aceptado conserva el precio calculado con todo el presupuesto', () => {
+    const r = computeQuote(quote([box('a', true), box('b', false)]), catalog(1.5), zeroRates)
+    expect(r.recalculated).toBe(false)
+    expect(r.acceptedTotalCents).toBe(6000)
+    expect(r.acceptedItems).toEqual(r.items)
+  })
+
+  it('recalculando, las placas se cuentan solo con los muebles aceptados', () => {
+    const r = computeQuote({ ...quote([box('a', true), box('b', false)]), recalcAccepted: true }, catalog(1.5), zeroRates)
+    expect(r.recalculated).toBe(true)
+    expect(r.items[0].totalCents).toBe(6000)
+    expect(r.acceptedItems[0].totalCents).toBe(8000)
+    // El no aceptado queda como estaba.
+    expect(r.acceptedItems[1]).toEqual(r.items[1])
+    expect(r.acceptedTotalCents).toBe(8000)
+    expect(r.acceptedCostCents).toBe(8000)
+    expect(r.acceptedProfitCents).toBe(0)
+    // El total del presupuesto completo no cambia.
+    expect(r.totalCents).toBe(12000)
+  })
+
+  it('recalculando, los ajustes se prorratean igual, se suma IVA y la seña es sobre lo recalculado', () => {
+    const r = computeQuote(
+      {
+        ...quote([box('a', true), box('b', false)], { adjustments: [{ amountCents: -1200 }], vatBp: 1000, depositBp: 5000 }),
+        recalcAccepted: true,
+      },
+      catalog(1.5),
+      zeroRates,
+    )
+    // Ajuste: −1200 × 6000/12000 = −600 → 8000 − 600 = 7400 + 10 % = 8140.
+    expect(r.acceptedTotalCents).toBe(8140)
+    expect(r.depositCents).toBe(4070)
+  })
+
+  it('con todo aceptado, recalcular no cambia nada', () => {
+    const r = computeQuote({ ...quote([box('a', true), box('b', true)]), recalcAccepted: true }, catalog(1.5), zeroRates)
+    expect(r.recalculated).toBe(false)
+    expect(r.acceptedTotalCents).toBe(r.totalCents)
+  })
+})

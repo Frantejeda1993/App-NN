@@ -150,3 +150,40 @@ describe('Furniture3DView', () => {
     expect(screen.queryByRole('button', { name: /abrir puertas/i })).not.toBeInTheDocument()
   })
 })
+
+describe('canto como % del mueble', () => {
+  const catalog = {
+    ...EMPTY_CATALOG,
+    edgeBanding: [{ id: 'pvc', name: 'PVC blanco', active: true, pricePerMeterCents: 200 }],
+  } as unknown as CatalogRefs
+
+  function EdgeHarness({ initial, onChange }: { initial: FurnitureDraft; onChange: (d: FurnitureDraft) => void }) {
+    const [value, setValue] = useState(initial)
+    return (
+      <FurnitureItemEditor
+        value={value}
+        catalog={catalog}
+        onChange={(next) => {
+          onChange(next)
+          setValue(next)
+        }}
+      />
+    )
+  }
+
+  it('se escribe el % y se muestran los metros que equivalen', async () => {
+    const onChange = vi.fn()
+    // Tabla de 1000 × 500: 3 m de borde.
+    render(<EdgeHarness initial={draft({ kind: 'tabla', widthMm: 1000, heightMm: 500, edgeBanding: { edgeBandingId: 'pvc' } })} onChange={onChange} />)
+    const pct = screen.getByLabelText(/% del mueble/i)
+    await userEvent.clear(pct)
+    await userEvent.type(pct, '50')
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ edgeBanding: expect.objectContaining({ percentBp: 5000 }) }))
+    expect(screen.getByText(/≈ 1,5 m de canto por mueble \(de 3 m de bordes\)/i)).toBeInTheDocument()
+  })
+
+  it('un mueble viejo con metros a mano los muestra hasta que se escriba un %', () => {
+    render(<EdgeHarness initial={draft({ edgeBanding: { edgeBandingId: 'pvc', meters: 4.5 } })} onChange={vi.fn()} />)
+    expect(screen.getByText(/cargado a mano: 4,5 m por mueble/i)).toBeInTheDocument()
+  })
+})
