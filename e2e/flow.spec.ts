@@ -48,6 +48,8 @@ test('del cliente al cobro: presupuesto aceptado en parte alimenta lo pendiente 
   await page.goto(quoteUrl)
   await page.getByRole('checkbox', { name: /aceptado: alto cocina 60/i }).uncheck()
   await page.getByRole('button', { name: /aceptado parcial/i }).click()
+  // Pregunta si recalcular los precios de lo aceptado: se mantienen los del presupuesto.
+  await page.getByRole('dialog', { name: /recalcular los precios/i }).getByRole('button', { name: /mantener precios/i }).click()
   await expect(page.getByText('Aceptado parcial', { exact: true })).toBeVisible()
   await expect(page.getByText('Total aceptado').locator('xpath=following-sibling::span[1]')).toHaveText(euros('1.000,00'))
 
@@ -63,6 +65,8 @@ test('del cliente al cobro: presupuesto aceptado en parte alimenta lo pendiente 
   await page.getByLabel(/caja donde entra/i).selectOption({ label: 'Banco' })
   await page.getByLabel(/descripción/i).fill('Seña')
   await page.getByRole('button', { name: /registrar movimiento/i }).click()
+  // Ofrece registrar lo que falta comprar como gastos: por ahora no.
+  await page.getByRole('dialog', { name: /gastos de la lista de compras/i }).getByRole('button', { name: /ahora no/i }).click()
   await expect(page.getByRole('heading', { name: 'Cocina Ana' })).toBeVisible()
 
   await page.goto('/#/billetera')
