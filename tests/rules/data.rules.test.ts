@@ -365,12 +365,44 @@ describe('gastos generales', () => {
     await assertSucceeds(pay.committed)
   })
 
+  it('un pago repartido (dos cajas y parte de un socio) entra en un solo lote', async () => {
+    const db = dbAs(NACHO)
+    const g = createDocument(
+      db,
+      'generalExpenses',
+      GeneralExpenseDataSchema,
+      { name: 'Luz', kind: 'fijo', category: 'Servicios', amountCents: 10000, dayOfMonth: 1, shares: { taller: 10000 }, payBoxes: { b1: 6000, b2: 4000 } },
+      NACHO,
+    )
+    await assertSucceeds(g.committed)
+    const base = { type: 'gasto_general', date: '2026-11-07', generalExpenseId: g.id } as const
+    const pay = createMovements(
+      db,
+      [
+        { ...base, amountCents: 3000, paidBy: NAHUEL },
+        { ...base, amountCents: 4200, boxId: 'b1' },
+        { ...base, amountCents: 2800, boxId: 'b2' },
+      ],
+      NACHO,
+    )
+    await assertSucceeds(pay.committed)
+  })
+
   it('las reglas rechazan un gasto general con importe no positivo o tipo desconocido', async () => {
     const db = dbAs(NACHO)
     const base = { name: 'Luz', kind: 'fijo', category: 'Taller', amountCents: 8000, shares: { taller: 10000 }, ...stamp(NACHO) }
     await assertFails(setDoc(doc(db, 'generalExpenses/g1'), { ...base, amountCents: 0 }))
     await assertFails(setDoc(doc(db, 'generalExpenses/g2'), { ...base, kind: 'mensual' }))
     await assertSucceeds(setDoc(doc(db, 'generalExpenses/g3'), base))
+  })
+
+  it('las cajas habituales son opcionales y, si están, son un mapa acotado', async () => {
+    const db = dbAs(NACHO)
+    const base = { name: 'Luz', kind: 'fijo', category: 'Taller', amountCents: 8000, shares: { taller: 10000 }, ...stamp(NACHO) }
+    await assertSucceeds(setDoc(doc(db, 'generalExpenses/p1'), { ...base, payBoxes: { b1: 6000, b2: 4000 } }))
+    await assertFails(setDoc(doc(db, 'generalExpenses/p2'), { ...base, payBoxes: 'b1' }))
+    const many = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`b${i}`, 1]))
+    await assertFails(setDoc(doc(db, 'generalExpenses/p3'), { ...base, payBoxes: many }))
   })
 })
 

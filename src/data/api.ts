@@ -130,6 +130,8 @@ export interface DataApi {
   watchMovements(cb: (movements: Movement[]) => void): Unsubscribe
   watchMovementHistory(movementId: string, cb: (entries: AuditEntry[]) => void): Unsubscribe
   createMovement(input: z.input<typeof MovementDataSchema>, by: string): WriteResult
+  /** Varios movimientos en un solo lote (todos o ninguno): p. ej. un pago repartido entre cajas y un socio. */
+  createMovements(inputs: z.input<typeof MovementDataSchema>[], by: string): WriteResult
   /**
    * Gasto de la lista de compras: el movimiento y el presupuesto (con las líneas
    * marcadas como compradas; `next.rev` = versión vista) en un solo lote.

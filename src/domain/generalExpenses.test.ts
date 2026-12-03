@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dueFixedExpenses, fixedExpenseStatus, monthKey } from './generalExpenses'
+import { dueFixedExpenses, fixedExpenseStatus, monthKey, parseBoxShares, splitGeneralExpensePayment } from './generalExpenses'
 
 const alquiler = { id: 'g1', kind: 'fijo' as const, dayOfMonth: 5, active: true }
 const mv = (over: Partial<{ generalExpenseId: string | null; date: string; deleted: boolean; status: 'pagado' | 'pendiente_pago'; type: string }>) => ({
@@ -60,5 +60,36 @@ describe('dueFixedExpenses', () => {
       { id: 'g4', kind: 'esporadico' as const, dayOfMonth: null, active: true },
     ]
     expect(dueFixedExpenses(list, [], '2026-11-07').map((g) => g.id)).toEqual(['g1'])
+  })
+})
+
+describe('splitGeneralExpensePayment', () => {
+  it('reparte el total entre las cajas según su % y las partes suman el total', () => {
+    const parts = splitGeneralExpensePayment({ totalCents: 10001, boxes: { b1: 5000, b2: 5000 } })
+    expect(parts.reduce((s, p) => s + p.amountCents, 0)).toBe(10001)
+    expect(parts.every((p) => p.boxId && p.paidBy === null)).toBe(true)
+  })
+
+  it('lo del socio va aparte y el resto sale de las cajas', () => {
+    expect(splitGeneralExpensePayment({ totalCents: 10000, partner: { email: 'a@b.com', amountCents: 2500 }, boxes: { b1: 10000 } })).toEqual([
+      { boxId: null, paidBy: 'a@b.com', amountCents: 2500 },
+      { boxId: 'b1', paidBy: null, amountCents: 7500 },
+    ])
+  })
+
+  it('no registra partes de 0 € y no deja que el socio ponga más que el total', () => {
+    expect(splitGeneralExpensePayment({ totalCents: 100, boxes: { b1: 10000, b2: 0 } })).toEqual([{ boxId: 'b1', paidBy: null, amountCents: 100 }])
+    expect(() => splitGeneralExpensePayment({ totalCents: 100, partner: { email: 'a@b.com', amountCents: 101 }, boxes: { b1: 10000 } })).toThrow()
+    expect(() => splitGeneralExpensePayment({ totalCents: 100, boxes: {} })).toThrow(/caja/)
+  })
+})
+
+describe('parseBoxShares', () => {
+  it('opcional: todo vacío es sin cajas; si no, tiene que sumar 100 %', () => {
+    expect(parseBoxShares({ b1: '', b2: ' ' }, true)).toEqual({ ok: true, shares: {} })
+    expect(parseBoxShares({ b1: '60', b2: '40' })).toEqual({ ok: true, shares: { b1: 6000, b2: 4000 } })
+    expect(parseBoxShares({ b1: '100', b2: '' })).toEqual({ ok: true, shares: { b1: 10000 } })
+    expect(parseBoxShares({ b1: '60' }).ok).toBe(false)
+    expect(parseBoxShares({ b1: '', b2: '' }).ok).toBe(false)
   })
 })

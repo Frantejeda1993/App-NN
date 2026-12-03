@@ -208,7 +208,8 @@ export function createMovement(db: Firestore, input: z.input<typeof MovementData
 
 /**
  * Varios movimientos (con su auditLog) en un solo lote: se registran todos o
- * ninguno. Se usa para el reparto del fondo del taller (uno por socio).
+ * ninguno. Se usa para el reparto del fondo del taller (uno por socio) y el pago
+ * de un gasto general repartido entre cajas y un socio.
  */
 export function createMovements(db: Firestore, inputs: z.input<typeof MovementDataSchema>[], by: string): WriteResult {
   if (inputs.length === 0) throw new Error('No hay movimientos para registrar')

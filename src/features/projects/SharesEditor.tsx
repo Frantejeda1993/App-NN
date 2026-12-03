@@ -14,11 +14,14 @@ export function SharesEditor({
   value,
   onChange,
   idPrefix = 'share',
+  legend = 'Participación en la ganancia',
 }: {
   members: Member[]
   value: Record<string, string>
   onChange: (next: Record<string, string>) => void
   idPrefix?: string
+  /** Título del bloque (en un gasto: «Cómo se divide el gasto»). */
+  legend?: string
 }) {
   const names = new Map(members.map((m) => [m.email, m.name]))
   const keys = [
@@ -33,7 +36,7 @@ export function SharesEditor({
 
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 text-sm font-medium">Participación en la ganancia</legend>
+      <legend className="mb-1 text-sm font-medium">{legend}</legend>
       {keys.map((k, i) => {
         const id = `${idPrefix}-${i}`
         const label = k === WORKSHOP_SHARE_KEY ? WORKSHOP_LABEL : (names.get(k) ?? k)

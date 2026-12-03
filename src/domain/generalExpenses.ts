@@ -4,6 +4,8 @@
  */
 
 import { todayIso } from './dates'
+import { allocateByWeights } from './percent'
+import { parsePercentInputs } from './projects'
 
 export const monthKey = (iso: string) => iso.slice(0, 7)
 
@@ -50,4 +52,49 @@ export function fixedExpenseStatus(expense: FixedExpenseLike, movements: Movemen
 /** Gastos fijos activos cuyo pago de este mes ya debería estar registrado. */
 export function dueFixedExpenses<T extends FixedExpenseLike>(expenses: T[], movements: MovementLike[], today: string): T[] {
   return expenses.filter((g) => g.active && g.kind === 'fijo' && fixedExpenseStatus(g, movements, today) === 'vence')
+}
+
+/**
+ * Convierte los % escritos por caja en id de caja → bp (sin las de 0 %). Con
+ * `optional`, todo vacío da `{}` (sin cajas habituales); si no, tiene que sumar 100 %.
+ */
+export function parseBoxShares(
+  value: Record<string, string>,
+  optional = false,
+): { ok: true; shares: Record<string, number> } | { ok: false; error: string } {
+  if (optional && Object.values(value).every((v) => v.trim() === '')) return { ok: true, shares: {} }
+  const parsed = parsePercentInputs(value)
+  if (!parsed.ok) return { ok: false, error: parsed.error }
+  return { ok: true, shares: Object.fromEntries(Object.entries(parsed.shares).filter(([, bp]) => bp > 0)) }
+}
+
+/** Una parte del pago de un gasto general: sale de una caja o del bolsillo de un socio. */
+export type PaymentPart = { boxId: string; paidBy: null; amountCents: number } | { boxId: null; paidBy: string; amountCents: number }
+
+/**
+ * Reparte el pago de un gasto general: lo que pone un socio de su bolsillo (el
+ * taller le queda debiendo) y el resto entre las cajas según sus %. Las partes
+ * suman siempre el total; las de 0 € no se registran.
+ */
+export function splitGeneralExpensePayment(input: {
+  totalCents: number
+  partner?: { email: string; amountCents: number } | null
+  boxes: Record<string, number>
+}): PaymentPart[] {
+  const { totalCents, partner, boxes } = input
+  if (!Number.isInteger(totalCents) || totalCents <= 0) throw new Error('El importe tiene que ser mayor a 0')
+  const partnerCents = partner?.amountCents ?? 0
+  if (!Number.isInteger(partnerCents) || partnerCents < 0) throw new Error('Lo que pone el socio no puede ser negativo')
+  if (partnerCents > totalCents) throw new Error('Lo que pone el socio no puede superar el total')
+  const rest = totalCents - partnerCents
+  const parts: PaymentPart[] = []
+  if (partner && partnerCents > 0) parts.push({ boxId: null, paidBy: partner.email, amountCents: partnerCents })
+  if (rest > 0) {
+    if (!Object.values(boxes).some((bp) => bp > 0)) throw new Error('Elegí de qué caja sale el resto')
+    const byBox = allocateByWeights(rest, boxes)
+    for (const [boxId, amountCents] of Object.entries(byBox)) {
+      if (amountCents > 0) parts.push({ boxId, paidBy: null, amountCents })
+    }
+  }
+  return parts
 }

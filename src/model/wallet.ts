@@ -1,7 +1,8 @@
 import { z } from 'zod'
-import { WORKSHOP_SHARE_KEY } from '@/domain/percent'
+import { WORKSHOP_SHARE_KEY, validateShares } from '@/domain/percent'
 import {
   SharesSchema,
+  bpSchema,
   centsSchema,
   emailKeySchema,
   idSchema,
@@ -23,6 +24,16 @@ export type BoxData = z.infer<typeof BoxDataSchema>
 
 // ---- generalExpenses ---------------------------------------------------------
 export const GENERAL_EXPENSE_KINDS = ['fijo', 'esporadico'] as const
+/** Máximo de cajas habituales de un gasto general (las reglas tienen el mismo tope). */
+export const MAX_PAY_BOXES = 10
+
+export const PayBoxesSchema = z
+  .record(idSchema, bpSchema)
+  .default({})
+  .transform((boxes) => Object.fromEntries(Object.entries(boxes).filter(([, bp]) => bp > 0)))
+  .refine((boxes) => Object.keys(boxes).length <= MAX_PAY_BOXES, `Como mucho ${MAX_PAY_BOXES} cajas`)
+  .refine((boxes) => Object.keys(boxes).length === 0 || validateShares(boxes).ok, 'Las cajas tienen que sumar 100 %')
+
 export const GeneralExpenseDataSchema = z
   .object({
     name: nameSchema,
@@ -35,6 +46,11 @@ export const GeneralExpenseDataSchema = z
     dayOfMonth: z.number().int().min(1).max(28).nullable().default(null),
     /** Cómo se reparte entre socios y taller (suma 100 %). */
     shares: SharesSchema,
+    /**
+     * Cajas de donde se paga habitualmente (id de caja → bp; suman 100 % o no hay
+     * ninguna). Solo precarga el pago: cada movimiento dice de qué caja salió.
+     */
+    payBoxes: PayBoxesSchema,
     active: z.boolean().default(true),
     notes: textSchema,
   })

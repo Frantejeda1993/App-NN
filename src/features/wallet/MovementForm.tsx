@@ -4,8 +4,11 @@ import { Button } from '@/components/ui/button'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import type { Box, GeneralExpense, Member, Project } from '@/data/api'
 import { todayIso } from '@/domain/dates'
+import { splitGeneralExpensePayment, parseBoxShares } from '@/domain/generalExpenses'
 import { formatEuros, parseEuros } from '@/domain/money'
+import { bpMapToPercentInputs } from '@/domain/projects'
 import { MEMBER_MOVEMENT_TYPES, MovementDataSchema, shapeMovement, type MovementData, type MovementType } from '@/model'
+import { BoxSharesEditor } from './BoxSharesEditor'
 import { FORM_TYPES, TYPE_LABELS } from './labels'
 
 const toInput = (cents: number) => formatEuros(cents).replace(/\s?€/, '')
@@ -23,6 +26,8 @@ const SHOWN_INLINE = new Set([
   'category',
   'description',
   'generalExpenseId',
+  'boxShares',
+  'partnerAmount',
 ])
 
 interface SplitRow {
@@ -42,6 +47,11 @@ export interface MovementFormProps {
   submitLabel: string
   /** Devuelve true si la escritura se inició (el botón queda bloqueado para no duplicarla). */
   onSubmit: (data: MovementData) => boolean
+  /**
+   * Pago de un gasto general repartido (varias cajas y/o parte de un socio):
+   * recibe un movimiento por parte. Sin esto el pago sale de una sola caja o socio.
+   */
+  onSubmitMany?: (parts: MovementData[]) => boolean
   onCancel?: () => void
   /**
    * Formulario del reparto del fondo del taller (habilita el tipo "reparto").
@@ -59,6 +69,7 @@ export function MovementForm({
   initial,
   submitLabel,
   onSubmit,
+  onSubmitMany,
   onCancel,
   distribution,
 }: MovementFormProps) {
@@ -79,8 +90,16 @@ export function MovementForm({
   const [description, setDescription] = useState(initial?.description ?? '')
   const [category, setCategory] = useState(initial?.category ?? '')
   const [pending, setPending] = useState(initial?.status === 'pendiente_pago')
-  const [payer, setPayer] = useState<'box' | 'member'>(initial?.paidBy ? 'member' : 'box')
-  const [boxId, setBoxId] = useState(initial?.boxId ?? '')
+  // 'mixto': parte la pone un socio de su bolsillo y el resto sale de las cajas (gasto general).
+  const [payer, setPayer] = useState<'box' | 'member' | 'mixto'>(initial?.paidBy ? 'member' : 'box')
+  const initialPayBoxes = generalExpenses.find((x) => x.id === initial?.generalExpenseId)?.payBoxes ?? {}
+  const [boxId, setBoxId] = useState(
+    initial?.boxId ?? (Object.keys(initialPayBoxes).length === 1 ? Object.keys(initialPayBoxes)[0] : ''),
+  )
+  // Pago repartido entre varias cajas (% por caja), precargado con las cajas habituales del gasto.
+  const [boxSplit, setBoxSplit] = useState(Object.keys(initialPayBoxes).length > 1)
+  const [boxShares, setBoxShares] = useState(() => bpMapToPercentInputs(initialPayBoxes))
+  const [partnerAmount, setPartnerAmount] = useState('')
   const [toBoxId, setToBoxId] = useState(initial?.toBoxId ?? '')
   const [paidBy, setPaidBy] = useState(initial?.paidBy ?? '')
   const [memberEmail, setMemberEmail] = useState(initial?.memberEmail ?? '')
@@ -127,6 +146,76 @@ export function MovementForm({
     if (replaceable(category, prev?.category)) setCategory(next.category)
     if (replaceable(description, prev?.description)) setDescription(next.description)
     autoFilled.current = next
+    // Las cajas de donde se paga habitualmente.
+    const usual = Object.keys(g.payBoxes)
+    if (usual.length > 0) {
+      setBoxSplit(usual.length > 1)
+      setBoxShares(bpMapToPercentInputs(g.payBoxes))
+      if (usual.length === 1) setBoxId(usual[0])
+    }
+  }
+
+  // Solo un gasto general nuevo se puede pagar en partes (varios movimientos).
+  const multiPay = type === 'gasto_general' && !!onSubmitMany
+  // Si se cambió a otro tipo con «mixto» elegido, vale como caja.
+  const payerMode = !multiPay && payer === 'mixto' ? 'box' : payer
+
+  /**
+   * Pago repartido de un gasto general: un movimiento por caja y, si corresponde,
+   * otro por lo que puso el socio. Devuelve null si hay errores (quedan en `errs`).
+   */
+  function paymentParts(total: number, errs: Record<string, string>): MovementData[] | null {
+    let boxes: Record<string, number> = {}
+    if (boxSplit) {
+      const parsed = parseBoxShares(boxShares)
+      if (parsed.ok) boxes = parsed.shares
+      else errs.boxShares = parsed.error
+    } else if (boxId) boxes = { [boxId]: 10000 }
+    let partner: { email: string; amountCents: number } | null = null
+    if (payerMode === 'mixto') {
+      if (!paidBy) errs.paidBy = 'Elegí el socio'
+      const cents = parseEuros(partnerAmount)
+      if (cents === null || cents <= 0) errs.partnerAmount = 'Escribí cuánto pone el socio'
+      else if (cents >= total) errs.partnerAmount = 'Tiene que ser menos que el total (si lo pagó todo, elegí «Lo pagó un socio»)'
+      else partner = { email: paidBy, amountCents: cents }
+    }
+    if (!boxSplit && !boxId) errs.boxId = 'Elegí la caja'
+    if (Object.keys(errs).length > 0) return null
+    let parts
+    try {
+      parts = splitGeneralExpensePayment({ totalCents: total, partner, boxes })
+    } catch (e) {
+      errs.boxShares = e instanceof Error ? e.message : String(e)
+      return null
+    }
+    const out: MovementData[] = []
+    for (const p of parts) {
+      const parsed = MovementDataSchema.safeParse(
+        shapeMovement({
+          type,
+          pending: false,
+          payer: p.paidBy ? 'member' : 'box',
+          splitMode: false,
+          amountCents: p.amountCents,
+          date,
+          description,
+          category,
+          boxId: p.boxId ?? '',
+          toBoxId: '',
+          paidBy: p.paidBy ?? '',
+          memberEmail: '',
+          projectId: '',
+          projectSplits: [],
+          generalExpenseId,
+        }),
+      )
+      if (!parsed.success) {
+        for (const issue of parsed.error.issues) errs[String(issue.path[0] ?? 'form')] ??= issue.message
+        return null
+      }
+      out.push(parsed.data)
+    }
+    return out
   }
 
   const splitTotal = splits.reduce((s, r) => s + (parseEuros(r.amount) ?? 0), 0)
@@ -141,11 +230,25 @@ export function MovementForm({
       errs.projectSplits = 'Cada parte del reparto necesita un importe mayor a 0'
     }
 
+    if (multiPay && onSubmitMany && !pending && (payerMode === 'mixto' || (payerMode === 'box' && boxSplit))) {
+      if (!generalExpenseId) errs.generalExpenseId = 'Elegí el gasto general'
+      const parts = amountCents !== null && amountCents > 0 && !errs.generalExpenseId ? paymentParts(amountCents, errs) : null
+      setErrors(errs)
+      if (!parts || Object.keys(errs).length > 0 || submitting.current) return
+      submitting.current = true
+      setBusy(true)
+      if (!(parts.length === 1 ? onSubmit(parts[0]) : onSubmitMany(parts))) {
+        submitting.current = false
+        setBusy(false)
+      }
+      return
+    }
+
     // Qué campos lleva cada tipo lo decide el modelo; acá solo se junta lo cargado.
     const data = shapeMovement({
       type,
       pending,
-      payer,
+      payer: payerMode === 'member' ? 'member' : 'box',
       splitMode,
       amountCents: amountCents ?? 0,
       date,
@@ -335,16 +438,82 @@ export function MovementForm({
               <legend className="mb-1 text-sm font-medium">¿Con qué se pagó?</legend>
               <div className="flex flex-wrap gap-4 text-sm">
                 <label className="flex items-center gap-2">
-                  <input type="radio" name="payer" checked={payer === 'box'} onChange={() => setPayer('box')} />
+                  <input type="radio" name="payer" checked={payerMode === 'box'} onChange={() => setPayer('box')} />
                   Desde una caja del taller
                 </label>
                 <label className="flex items-center gap-2">
-                  <input type="radio" name="payer" checked={payer === 'member'} onChange={() => setPayer('member')} />
+                  <input type="radio" name="payer" checked={payerMode === 'member'} onChange={() => setPayer('member')} />
                   Lo pagó un socio de su bolsillo
                 </label>
+                {multiPay && (
+                  <label className="flex items-center gap-2">
+                    <input type="radio" name="payer" checked={payerMode === 'mixto'} onChange={() => setPayer('mixto')} />
+                    Parte un socio y el resto las cajas
+                  </label>
+                )}
               </div>
-              {payer === 'box' ? (
-                boxSelect('mv-box', 'Caja *', boxId, setBoxId, errors.boxId)
+              {payerMode === 'mixto' && (
+                <div className="grid gap-3 md:grid-cols-2">
+                  <Field id="mv-paidby" label="Socio que pone una parte *" error={errors.paidBy}>
+                    <Select id="mv-paidby" value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
+                      <option value="">Elegí un socio…</option>
+                      {activeMembers.map((m) => (
+                        <option key={m.email} value={m.email}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field
+                    id="mv-partner-amount"
+                    label="Cuánto pone el socio (€) *"
+                    hint={
+                      amountCents !== null && (parseEuros(partnerAmount) ?? 0) > 0
+                        ? `El taller le queda debiendo esto. El resto (${formatEuros(Math.max(0, amountCents - (parseEuros(partnerAmount) ?? 0)))}) sale de las cajas.`
+                        : 'El taller le queda debiendo este importe; el resto sale de las cajas.'
+                    }
+                    error={errors.partnerAmount}
+                  >
+                    <Input
+                      id="mv-partner-amount"
+                      inputMode="decimal"
+                      placeholder="0,00"
+                      value={partnerAmount}
+                      aria-invalid={!!errors.partnerAmount}
+                      onChange={(e) => setPartnerAmount(e.target.value)}
+                    />
+                  </Field>
+                </div>
+              )}
+              {payerMode === 'box' || payerMode === 'mixto' ? (
+                multiPay ? (
+                  <div className="flex flex-col gap-2">
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" checked={boxSplit} onChange={(e) => setBoxSplit(e.target.checked)} className="size-4" />
+                      Repartir entre varias cajas
+                    </label>
+                    {boxSplit ? (
+                      <>
+                        <BoxSharesEditor
+                          idPrefix="mv-boxshare"
+                          legend={payerMode === 'mixto' ? 'Cajas (lo que no pone el socio)' : 'Cajas'}
+                          boxes={activeBoxes}
+                          value={boxShares}
+                          onChange={setBoxShares}
+                        />
+                        {errors.boxShares && (
+                          <p role="alert" className="text-sm text-destructive">
+                            {errors.boxShares}
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      boxSelect('mv-box', payerMode === 'mixto' ? 'Caja del resto *' : 'Caja *', boxId, setBoxId, errors.boxId)
+                    )}
+                  </div>
+                ) : (
+                  boxSelect('mv-box', 'Caja *', boxId, setBoxId, errors.boxId)
+                )
               ) : (
                 <Field id="mv-paidby" label="Socio que pagó *" hint="El taller le queda debiendo este importe" error={errors.paidBy ?? errors.boxId}>
                   <Select id="mv-paidby" value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>

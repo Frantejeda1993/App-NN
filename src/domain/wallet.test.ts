@@ -6,6 +6,7 @@ import {
   filterMovements,
   memberDebts,
   netEffect,
+  paidWithAmount,
   projectAmount,
   type WalletMovement,
 } from './wallet'
@@ -122,5 +123,22 @@ describe('diffMovement', () => {
     const before = { ...base, version: 1 }
     const after = { ...base, version: 2, amountCents: 12000, description: 'seña' }
     expect(diffMovement(before, after).map((d) => d.field)).toEqual(['amountCents', 'description'])
+  })
+})
+
+describe('paidWithAmount', () => {
+  const base = { amountCents: 1000, projectSplits: [] as { projectId: string; amountCents: number }[] }
+  it('cambia el importe y, si hay partes entre proyectos, las ajusta en proporción', () => {
+    expect(paidWithAmount(base, 1200)).toEqual({ amountCents: 1200, projectSplits: [] })
+    const split = {
+      amountCents: 300,
+      projectSplits: [
+        { projectId: 'a', amountCents: 200 },
+        { projectId: 'b', amountCents: 100 },
+      ],
+    }
+    const next = paidWithAmount(split, 301)
+    expect(next.projectSplits.reduce((s, p) => s + p.amountCents, 0)).toBe(301)
+    expect(paidWithAmount(split, 300)).toBe(split)
   })
 })
