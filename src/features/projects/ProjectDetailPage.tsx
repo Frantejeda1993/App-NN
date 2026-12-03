@@ -1,4 +1,5 @@
 import { ArrowLeft, FileText, Pencil } from 'lucide-react'
+import { isProjectClosed } from '@/domain/dashboard'
 import { ProjectMovements } from '@/features/wallet/ProjectMovements'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -126,6 +127,7 @@ export function ProjectDetailPage() {
             members={members}
             initial={project}
             initialShares={project.shares}
+            sharesLocked={isProjectClosed(project.status)}
             submitLabel="Guardar cambios"
             onCancel={() => setEditingSince(null)}
             onSubmit={(values) => {
@@ -166,6 +168,11 @@ export function ProjectDetailPage() {
             </dl>
             <div>
               <h2 className="mb-2 text-sm font-medium">Participación en la ganancia</h2>
+              <p className="mb-2 text-xs text-muted-foreground">
+                {isProjectClosed(project.status)
+                  ? 'Fija: la ganancia del proyecto ya se repartió con esta participación.'
+                  : 'Mientras el proyecto está en curso, lo cobrado es ganancia estimada y se reparte con la participación vigente; queda fija al finalizarlo.'}
+              </p>
               <ul aria-label="Participación" className="flex flex-col gap-1 text-sm">
                 {Object.entries(project.shares)
                   .sort(([a], [b]) => (a === WORKSHOP_SHARE_KEY ? 1 : b === WORKSHOP_SHARE_KEY ? -1 : 0))
@@ -191,7 +198,12 @@ export function ProjectDetailPage() {
           <ProjectQuotes project={project} />
         </Card>
       </div>
-      <ProjectMovements projectId={project.id} estimatedCostCents={project.estimatedCostCents} />
+      <ProjectMovements
+        projectId={project.id}
+        estimatedCostCents={project.estimatedCostCents}
+        closed={isProjectClosed(project.status)}
+      />
+
     </section>
   )
 }

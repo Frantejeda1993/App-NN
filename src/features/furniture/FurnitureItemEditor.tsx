@@ -4,10 +4,15 @@ import { Button } from '@/components/ui/button'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import type { EdgeBanding, Hardware, Material } from '@/data/api'
 import { MoneyInput } from '@/components/ui/money-input'
+import { edgeMeters, itemEdgeLengthMeters } from '@/domain/materialsList'
 import { formatEuros } from '@/domain/money'
 import type { FurnitureItem } from '@/model'
 import { DrawersSection } from './DrawersSection'
 import { NumInput } from './NumInput'
+
+const meters = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 2 })
+/** El borrador como ítem (para los cálculos que piden id y aceptación). */
+const asItem = (d: FurnitureDraft): FurnitureItem => ({ ...d, id: '', accepted: true })
 
 /** Lo que se edita de un mueble (en plantillas no hay id ni aceptación). */
 export type FurnitureDraft = Omit<FurnitureItem, 'id' | 'accepted'>
@@ -297,14 +302,23 @@ export function FurnitureItemEditor({
                 ))}
               </Select>
             </Field>
-            <Field id={id('edge-m')} label="Metros">
+            <Field id={id('edge-pct')} label="% del mueble">
               <NumInput
-                id={id('edge-m')}
+                id={id('edge-pct')}
                 decimal
-                value={value.edgeBanding.meters}
-                onChange={(n) => set('edgeBanding', { ...value.edgeBanding, meters: n })}
+                value={value.edgeBanding.percentBp === null ? 0 : value.edgeBanding.percentBp / 100}
+                onChange={(n) =>
+                  set('edgeBanding', { ...value.edgeBanding, percentBp: Math.round(Math.min(100, Math.max(0, n)) * 100) })
+                }
               />
             </Field>
+            {value.edgeBanding.edgeBandingId && (
+              <p className="col-span-2 text-xs text-muted-foreground" aria-live="polite">
+                {value.edgeBanding.percentBp === null
+                  ? `Cargado a mano: ${meters(value.edgeBanding.meters)} m por mueble. Escribí un % para calcularlo.`
+                  : `≈ ${meters(edgeMeters(asItem(value)))} m de canto por mueble (de ${meters(itemEdgeLengthMeters(asItem(value)))} m de bordes)`}
+              </p>
+            )}
           </div>
           <Lines
             label="Otros herrajes (tiradores, tip-on…)"

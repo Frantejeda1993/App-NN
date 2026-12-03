@@ -226,7 +226,7 @@ export class FakeDataApi implements DataApi {
     const data = MovementDataSchema.parse(input)
     const mv: Movement = { ...data, version: 1, deleted: false, deletedReason: '', ...this.stamp('nacho@gmail.com'), id }
     this.movements.set(id, mv)
-    this.history.set(id, [{ id: `${id}_v1`, version: 1, action: 'create', before: null, after: { ...data }, by: 'nacho@gmail.com', at: new Date() }])
+    this.history.set(id, [{ id: `${id}_v1`, version: 1, action: 'create', before: null, after: { ...data }, by: 'nacho@gmail.com', at: new Date(), reason: '' }])
     this.emit()
     return mv
   }
@@ -337,12 +337,22 @@ export class FakeDataApi implements DataApi {
   private addMovement(data: MovementData, by: string): string {
     const id = `m${++this.seq}`
     this.movements.set(id, { ...data, version: 1, deleted: false, deletedReason: '', ...this.stamp(by), id })
-    this.history.set(id, [{ id: `${id}_v1`, version: 1, action: 'create', before: null, after: { ...data }, by, at: new Date() }])
+    this.history.set(id, [{ id: `${id}_v1`, version: 1, action: 'create', before: null, after: { ...data }, by, at: new Date(), reason: '' }])
     return id
   }
 
   createMovement(input: unknown, by: string) {
     return this.done(this.addMovement(MovementDataSchema.parse(input), by))
+  }
+
+  /** Movimiento + presupuesto en un lote: si el `rev` del presupuesto no es el actual, no se escribe nada. */
+  createPurchaseExpense(input: unknown, quote: { id: string; next: QuoteData }, by: string) {
+    const data = MovementDataSchema.parse(input)
+    const prev = this.quotes.get(quote.id)
+    const next = QuoteDataSchema.parse(quote.next)
+    if (!prev || prev.rev !== next.rev || next.status !== prev.status || next.version !== prev.version) return this.denied(quote.id)
+    this.quotes.set(quote.id, { ...next, rev: next.rev + 1, ...this.stamp(by, prev), id: quote.id })
+    return this.done(this.addMovement(data, by))
   }
 
   /** Todos o ninguno, como el lote real. */
@@ -354,7 +364,7 @@ export class FakeDataApi implements DataApi {
   }
 
   /** Simula las reglas: si la versión que el usuario veía ya no es la actual, se rechaza. */
-  private writeVersion(current: Movement, after: Movement, action: 'update' | 'delete', by: string) {
+  private writeVersion(current: Movement, after: Movement, action: 'update' | 'delete', by: string, reason = '') {
     const stored = this.movements.get(current.id)!
     if (stored.version !== current.version || stored.deleted) {
       const err = Object.assign(new Error('conflicto'), { code: 'permission-denied' })
@@ -364,23 +374,24 @@ export class FakeDataApi implements DataApi {
     }
     this.movements.set(current.id, { ...after, ...this.stamp(by, stored) })
     const h = this.history.get(current.id) ?? []
-    h.push({ id: `${current.id}_v${after.version}`, version: after.version, action, before: { ...stored }, after: { ...after }, by, at: new Date() })
+    h.push({ id: `${current.id}_v${after.version}`, version: after.version, action, before: { ...stored }, after: { ...after }, by, at: new Date(), reason })
     this.history.set(current.id, h)
     return this.done(current.id)
   }
 
   // Como repo.ts: un movimiento ya eliminado o una baja sin motivo fallan en el acto (no asíncrono).
-  updateMovement(current: Movement, next: MovementData, by: string) {
+  updateMovement(current: Movement, next: MovementData, by: string, reason?: string) {
     if (current.deleted) throw new Error('No se puede editar un movimiento eliminado')
     const data = MovementDataSchema.parse(next)
-    return this.writeVersion(current, { ...current, ...data, version: current.version + 1 }, 'update', by)
+    const why = (reason ?? '').trim().slice(0, 500)
+    return this.writeVersion(current, { ...current, ...data, version: current.version + 1 }, 'update', by, why)
   }
 
   deleteMovement(current: Movement, reason: string, by: string) {
     if (current.deleted) throw new Error('El movimiento ya está eliminado')
     const deletedReason = reason.trim().slice(0, 500)
     if (!deletedReason) throw new Error('Escribí el motivo de la baja')
-    return this.writeVersion(current, { ...current, deleted: true, deletedReason, version: current.version + 1 }, 'delete', by)
+    return this.writeVersion(current, { ...current, deleted: true, deletedReason, version: current.version + 1 }, 'delete', by, deletedReason)
   }
 
   // ---- catálogo y plantillas ----

@@ -90,8 +90,14 @@ export const FurnitureItemSchema = z.object({
     })
     .default({ count: 0, slideHardwareId: null, handle: 'tirador', handleHardwareId: null, layout: 'vertical', groups: [] }),
   edgeBanding: z
-    .object({ edgeBandingId: nullableId, meters: z.number().min(0).max(10000).default(0) })
-    .default({ edgeBandingId: null, meters: 0 }),
+    .object({
+      edgeBandingId: nullableId,
+      /** Metros escritos a mano (ítems viejos); si hay porcentaje, manda el porcentaje. */
+      meters: z.number().min(0).max(10000).default(0),
+      /** Parte de los bordes del mueble que lleva canto (bp, 10000 = todos); null = usar `meters`. */
+      percentBp: bpSchema.nullable().default(null),
+    })
+    .default({ edgeBandingId: null, meters: 0, percentBp: null }),
   /** Otros herrajes del catálogo (tiradores, tip-on…). */
   hardware: z.array(HardwareLineSchema).max(50).default([]),
   /** Extras por metro lineal: LED, perfiles, zócalo. */
@@ -171,6 +177,11 @@ export const QuoteDataSchema = z.object({
   vatBp: bpSchema.default(0),
   terms: textSchema,
   notes: textSchema,
+  /**
+   * Aceptación parcial: true = el precio de lo aceptado se recalcula como si el
+   * presupuesto tuviera solo esos muebles (cambia el aprovechamiento de las placas).
+   */
+  recalcAccepted: z.boolean().default(false),
   /** Lista de compras: claves de lo ya comprado (sheet:<id>, edge:<id>, hw:<id>). */
   purchased: z.array(z.string().min(1).max(200)).max(500).default([]),
   /** Totales calculados y guardados para listar sin recalcular. */

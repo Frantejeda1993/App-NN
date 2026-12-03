@@ -17,7 +17,7 @@ function seed() {
   const api = new FakeDataApi()
   const caja = api.seedBox('Banco')
   const client = api.seedClient({ name: 'Abraham' })
-  const p = api.seedProject({ title: 'Mesa', clientId: client.id, shares: { taller: 10000 } })
+  const p = api.seedProject({ title: 'Mesa', clientId: client.id, status: 'finalizado', shares: { taller: 10000 } })
   api.seedMovement({ type: 'cobro', amountCents: 90000, date: today, projectId: p.id, boxId: caja.id })
   return { api, caja }
 }
@@ -54,7 +54,8 @@ describe('reparto del fondo común del taller', () => {
     expect(await screen.findByText(/dinero en cajas/i)).toBeInTheDocument()
     expect(kpi(/dinero en cajas/i)).toHaveTextContent('900,00 €')
     expect(kpi(/^fondo común del taller$/i)).toHaveTextContent('300,00 €')
-    expect(row(/nacho/i)).toHaveTextContent(/300,00 €$/)
+    // Le corresponde 300 €; la última columna es la ganancia estimada (en curso).
+    expect(row(/nacho/i)).toHaveTextContent(/300,00 €0,00 €$/)
     expect(screen.getByRole('status')).not.toHaveTextContent(/no cuadra/i)
   })
 
@@ -98,7 +99,8 @@ describe('configuración inicial de la billetera', () => {
 
     await userEvent.click(screen.getByRole('tab', { name: /resumen/i }))
     expect(kpi(/dinero en cajas/i)).toHaveTextContent('1400,00 €')
-    expect(row(/nacho/i)).toHaveTextContent(/300,00 €$/)
+    // Le corresponde 300 €; la última columna es la ganancia estimada (en curso).
+    expect(row(/nacho/i)).toHaveTextContent(/300,00 €0,00 €$/)
     expect(screen.getByRole('status')).not.toHaveTextContent(/no cuadra/i)
   })
 

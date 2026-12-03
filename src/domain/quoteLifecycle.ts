@@ -79,6 +79,7 @@ export function newVersionInput(q: QuoteData & { id: string }, today: string, va
     items: rest.items.map((i) => ({ ...i, accepted: true })),
     freeLines: rest.freeLines.map((l) => ({ ...l, accepted: true })),
     purchased: [],
+    recalcAccepted: false,
     // Todo vuelve a estar aceptado: el total aceptado es el total (hasta que se recalcule al guardar).
     totals: { ...rest.totals, acceptedTotalCents: rest.totals.totalCents },
     // Documento nuevo: el contador de escrituras arranca de cero.

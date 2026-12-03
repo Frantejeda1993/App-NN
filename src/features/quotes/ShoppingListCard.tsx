@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/form'
 import { formatEuros } from '@/domain/money'
-import { formatQty, orderText, type ShoppingList } from '@/domain/shopping'
+import { MANUAL_PURCHASE_KEY, formatQty, orderText, type ShoppingList } from '@/domain/shopping'
 import { notifyError } from '@/lib/notify'
 import { safeHref } from '@/lib/utils'
 
@@ -103,9 +103,16 @@ export function ShoppingListCard({
             )
           })}
           {list.manualCents > 0 && (
-            <p className="text-sm text-muted-foreground">
-              Además, herrajes cargados a mano (sin artículo del catálogo): {formatEuros(list.manualCents)}.
-            </p>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={bought.has(MANUAL_PURCHASE_KEY)}
+                onChange={(e) => onTogglePurchased(MANUAL_PURCHASE_KEY, e.target.checked)}
+              />
+              <span className={bought.has(MANUAL_PURCHASE_KEY) ? 'line-through' : ''}>
+                Además, herrajes cargados a mano (sin artículo del catálogo): {formatEuros(list.manualCents)}.
+              </span>
+            </label>
           )}
           <p className="flex justify-between border-t border-border pt-2 text-sm font-semibold">
             <span>Total a comprar</span>

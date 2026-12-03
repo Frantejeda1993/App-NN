@@ -85,6 +85,37 @@ describe('allocations', () => {
     expect(sum).toBe(cash - 37224)
   })
 
+  it('un proyecto en curso no se reparte: su ganancia queda como estimada', () => {
+    const input = excelCase()
+    input.projects = input.projects.map((p) => (p.id === 'cocina' ? { ...p, status: 'en_proceso' } : { ...p, status: 'finalizado' }))
+    const a = allocations(input)
+    const cocina = 650000 - 121059 - 37224 - 26368
+    expect(a[NACHO].projects + a[NAHUEL].projects + a.taller.projects).toBe(-32000)
+    expect(a[NACHO].estimated + a[NAHUEL].estimated + a.taller.estimated).toBe(cocina)
+    expect(a.taller.estimated).toBe(93070)
+    // Lo estimado no entra en lo que le corresponde a cada uno.
+    expect(a[NAHUEL].total).toBe(a[NAHUEL].projects - 12500 - 100000)
+    // Cuadre: suma de todos + estimado = cajas − pendientes.
+    const sum = Object.values(a).reduce((s, x) => s + x.total + x.estimated, 0)
+    expect(sum).toBe(boxBalances(input.movements, ['caja']).caja - 37224)
+  })
+
+  it('pendiente, en proceso y entregado son en curso; finalizado, cobrado, cancelado y archivado se reparten', () => {
+    for (const [status, closed] of [
+      ['pendiente', false], ['en_proceso', false], ['entregado', false],
+      ['finalizado', true], ['cobrado', true], ['cancelado', true], ['archivado', true],
+    ] as const) {
+      const a = allocations({
+        members: [NACHO],
+        projects: [{ id: 'p', shares: { [NACHO]: 10000 }, status }],
+        generalExpenses: [],
+        movements: [mv({ type: 'cobro', amountCents: 1000, projectId: 'p' })],
+        quotes: [],
+      })
+      expect([status, a[NACHO].projects, a[NACHO].estimated]).toEqual([status, closed ? 1000 : 0, closed ? 0 : 1000])
+    }
+  })
+
   it('movimientos de un proyecto que ya no existe van al taller y el cuadre se mantiene', () => {
     const movements = [
       mv({ type: 'cobro', amountCents: 50000, projectId: 'borrado' }),

@@ -17,7 +17,9 @@ import {
   MovementBaseSchema,
   MovementControlSchema,
   MovementDataSchema,
+  QuoteDataSchema,
   auditLogId,
+  type QuoteData,
   type MovementControl,
   type MovementData,
 } from '@/model'
@@ -160,9 +162,10 @@ function writeMovementVersion(
   before: (MovementData & MovementControl) | null,
   after: MovementData & MovementControl,
   by: string,
+  reason = '',
 ): WriteResult {
   const batch = writeBatch(db)
-  addMovementVersion(batch, db, id, action, before, after, by)
+  addMovementVersion(batch, db, id, action, before, after, by, reason)
   return result(id, batch.commit())
 }
 
@@ -175,6 +178,7 @@ function addMovementVersion(
   before: (MovementData & MovementControl) | null,
   after: MovementData & MovementControl,
   by: string,
+  reason = '',
 ) {
   const ref = doc(db, COLLECTIONS.movements, id)
   if (action === 'create') batch.set(ref, { ...after, ...auditOnCreate(by) })
@@ -188,8 +192,13 @@ function addMovementVersion(
     after,
     by,
     at: serverTimestamp(),
+    // Solo si se escribió: así los registros sin motivo quedan como antes.
+    ...(reason ? { reason } : {}),
   })
 }
+
+/** Motivo del cambio para el historial: sin espacios de más y acotado. */
+const cleanReason = (reason: string | undefined) => (reason ?? '').trim().slice(0, 500)
 
 export function createMovement(db: Firestore, input: z.input<typeof MovementDataSchema>, by: string): WriteResult {
   const data = MovementDataSchema.parse(input)
@@ -214,6 +223,26 @@ export function createMovements(db: Firestore, inputs: z.input<typeof MovementDa
 }
 
 /**
+ * Registra un gasto de la lista de compras: el movimiento (con su auditLog) y el
+ * presupuesto con esas líneas marcadas como compradas, en un solo lote. `quote.next.rev`
+ * es la versión que se estaba viendo: si otro socio guardó antes, no se escribe nada.
+ */
+export function createPurchaseExpense(
+  db: Firestore,
+  input: z.input<typeof MovementDataSchema>,
+  quote: { id: string; next: QuoteData },
+  by: string,
+): WriteResult {
+  const data = MovementDataSchema.parse(input)
+  const next = QuoteDataSchema.parse(quote.next)
+  const batch = writeBatch(db)
+  const id = doc(collection(db, COLLECTIONS.movements)).id
+  addMovementVersion(batch, db, id, 'create', null, { ...data, version: 1, deleted: false, deletedReason: '' }, by)
+  batch.update(doc(db, COLLECTIONS.quotes, quote.id), { ...next, rev: next.rev + 1, ...auditOnUpdate(by) })
+  return result(id, batch.commit())
+}
+
+/**
  * Edita un movimiento. `current` es la versión que el usuario estaba viendo: si
  * otro socio lo editó antes, la versión no coincide y las reglas lo rechazan.
  */
@@ -222,12 +251,13 @@ export function updateMovement(
   current: StoredMovement,
   next: z.output<typeof MovementDataSchema>,
   by: string,
+  reason?: string,
 ): WriteResult {
   if (current.deleted) throw new Error('No se puede editar un movimiento eliminado')
   const before = pickMovement(current)
   const data = MovementDataSchema.parse(next)
   const after = { ...data, version: current.version + 1, deleted: false, deletedReason: '' }
-  return writeMovementVersion(db, current.id, 'update', before, after, by)
+  return writeMovementVersion(db, current.id, 'update', before, after, by, cleanReason(reason))
 }
 
 /** Baja lógica: queda marcado como eliminado (y auditado), no desaparece. El motivo es obligatorio. */
@@ -237,5 +267,5 @@ export function deleteMovement(db: Firestore, current: StoredMovement, reason: s
   if (!deletedReason) throw new Error('Escribí el motivo de la baja')
   const before = pickMovement(current)
   const after = { ...before, version: current.version + 1, deleted: true, deletedReason }
-  return writeMovementVersion(db, current.id, 'delete', before, after, by)
+  return writeMovementVersion(db, current.id, 'delete', before, after, by, deletedReason)
 }

@@ -116,9 +116,13 @@ describe('presupuestos', () => {
 
     await userEvent.click(await screen.findByRole('checkbox', { name: /aceptado: alto 100/i }))
     await userEvent.click(screen.getByRole('button', { name: /aceptado parcial/i }))
+    // Pregunta si recalcular los precios de lo aceptado.
+    expect(await screen.findByRole('dialog', { name: /recalcular los precios/i })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /mantener precios/i }))
 
     await waitFor(() => expect(api.quotes.get(q.id)!.status).toBe('aceptado_parcial'))
     const saved = api.quotes.get(q.id)!
+    expect(saved.recalcAccepted).toBe(false)
     expect(saved.totals).toMatchObject({
       totalCents: 15000,
       acceptedTotalCents: 10000,

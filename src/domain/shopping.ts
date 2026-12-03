@@ -3,7 +3,7 @@
  * material (misma regla que el presupuesto), metros de canto y herrajes,
  * agrupados por proveedor.
  */
-import type { QuoteData } from '@/model'
+import type { MovementData, QuoteData } from '@/model'
 import { itemMaterials, sheetsNeeded } from './materialsList'
 import type { RatesLike } from './quote'
 
@@ -144,4 +144,74 @@ export const formatQty = (l: Pick<ShoppingLine, 'qty' | 'unit'>) =>
 /** Texto del pedido para pegar en WhatsApp o un email. */
 export function orderText(group: ShoppingGroup, title: string): string {
   return [`Pedido ${group.supplier} – ${title}`, ...group.lines.map((l) => `- ${l.name}: ${formatQty(l)}`)].join('\n')
+}
+
+// ---- Lo que falta comprar → gastos del proyecto ---------------------------------
+
+/** Clave de "comprado" de los herrajes cargados a mano en € (no tienen artículo del catálogo). */
+export const MANUAL_PURCHASE_KEY = 'manual:herrajes'
+
+/** Una línea de la lista de compras que todavía no se compró. */
+export interface PendingPurchase {
+  key: string
+  name: string
+  supplier: string
+  /** Cantidad para mostrar ("2 placas", "12,5 m"); vacío en lo cargado a mano. */
+  qtyLabel: string
+  amountCents: number
+}
+
+/** Líneas de la lista de compras sin marcar como compradas (incluye los herrajes a mano). */
+export function pendingPurchases(list: ShoppingList, purchased: string[]): PendingPurchase[] {
+  const bought = new Set(purchased)
+  const out: PendingPurchase[] = list.groups.flatMap((g) =>
+    g.lines
+      .filter((l) => !bought.has(l.key))
+      .map((l) => ({ key: l.key, name: l.name, supplier: g.supplier, qtyLabel: formatQty(l), amountCents: l.totalCents })),
+  )
+  if (list.manualCents > 0 && !bought.has(MANUAL_PURCHASE_KEY)) {
+    out.push({ key: MANUAL_PURCHASE_KEY, name: 'Herrajes cargados a mano', supplier: NO_SUPPLIER, qtyLabel: '', amountCents: list.manualCents })
+  }
+  return out
+}
+
+export const PURCHASE_CATEGORY = 'Materiales'
+
+/** Un gasto a registrar (pendiente de pago) y las líneas de la lista que cubre. */
+export interface PurchaseExpense {
+  keys: string[]
+  movement: Pick<
+    MovementData,
+    'type' | 'status' | 'amountCents' | 'date' | 'projectId' | 'boxId' | 'paidBy' | 'category' | 'description'
+  >
+}
+
+/**
+ * Un gasto de proyecto pendiente de pago por proveedor con lo elegido, y las
+ * claves que quedan marcadas como compradas. Lo que no tiene precio (0 €) no
+ * genera gasto ni se marca.
+ */
+export function purchaseExpenses(selected: PendingPurchase[], projectId: string, date: string): PurchaseExpense[] {
+  const bySupplier = new Map<string, PendingPurchase[]>()
+  for (const p of selected) {
+    if (p.amountCents <= 0) continue
+    bySupplier.set(p.supplier, [...(bySupplier.get(p.supplier) ?? []), p])
+  }
+  return [...bySupplier.entries()].map(([supplier, lines]) => {
+    const what = lines.map((l) => (l.qtyLabel ? `${l.name} (${l.qtyLabel})` : l.name)).join(', ')
+    return {
+      keys: lines.map((l) => l.key),
+      movement: {
+        type: 'gasto_proyecto' as const,
+        status: 'pendiente_pago' as const,
+        amountCents: lines.reduce((s, l) => s + l.amountCents, 0),
+        date,
+        projectId,
+        boxId: null,
+        paidBy: null,
+        category: PURCHASE_CATEGORY,
+        description: `Compra de materiales – ${supplier}: ${what}`.slice(0, 2000),
+      },
+    }
+  })
 }

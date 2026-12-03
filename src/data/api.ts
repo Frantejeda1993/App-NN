@@ -51,6 +51,8 @@ export interface AuditEntry {
   after: Record<string, unknown>
   by: string
   at: Date | null
+  /** Motivo del cambio ('' si no se escribió). */
+  reason: string
 }
 
 export interface Member {
@@ -128,10 +130,16 @@ export interface DataApi {
   watchMovements(cb: (movements: Movement[]) => void): Unsubscribe
   watchMovementHistory(movementId: string, cb: (entries: AuditEntry[]) => void): Unsubscribe
   createMovement(input: z.input<typeof MovementDataSchema>, by: string): WriteResult
+  /**
+   * Gasto de la lista de compras: el movimiento y el presupuesto (con las líneas
+   * marcadas como compradas; `next.rev` = versión vista) en un solo lote.
+   */
+  createPurchaseExpense(input: z.input<typeof MovementDataSchema>, quote: { id: string; next: QuoteData }, by: string): WriteResult
   /** Reparto del fondo del taller: un movimiento `reparto` por socio, en un solo lote. */
   createDistribution(input: DistributionInput, by: string): WriteResult
   /** `current` es la versión que el usuario estaba viendo (detecta conflictos). */
-  updateMovement(current: Movement, next: MovementData, by: string): WriteResult
+  /** `reason`: motivo del cambio (opcional), queda en el historial. */
+  updateMovement(current: Movement, next: MovementData, by: string, reason?: string): WriteResult
   deleteMovement(current: Movement, reason: string, by: string): WriteResult
 
   createProject(input: z.input<typeof ProjectDataSchema>, by: string): WriteResult

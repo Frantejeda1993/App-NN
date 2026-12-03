@@ -32,6 +32,8 @@ export function MovementDetailPage() {
   // socio la cambia mientras tanto, no se pisa su cambio.
   const [baseVersion, setBaseVersion] = useState<number | null>(null)
   const [reason, setReason] = useState('')
+  /** Motivo (opcional) de una edición o un pago: queda en el historial. */
+  const [changeReason, setChangeReason] = useState('')
   /** Último intento de edición rechazado por el servidor (para no perderlo). */
   const [draft, setDraft] = useState<MovementData | null>(null)
   const [payWith, setPayWith] = useState('')
@@ -53,7 +55,20 @@ export function MovementDetailPage() {
   const setMode = (next: Mode) => {
     setBaseVersion(next === 'view' ? null : movement.version)
     setModeState(next)
+    if (next !== 'view') setChangeReason('')
   }
+
+  const reasonField = (
+    <Field id="change-reason" label="Motivo del cambio (opcional)">
+      <Textarea
+        id="change-reason"
+        placeholder="Ej.: el importe estaba mal cargado"
+        maxLength={500}
+        value={changeReason}
+        onChange={(e) => setChangeReason(e.target.value)}
+      />
+    </Field>
+  )
 
   const run = (fn: () => ReturnType<typeof api.updateMovement>, msg: string, attempted?: MovementData) => {
     if (baseVersion !== null && baseVersion !== movement.version) {
@@ -147,7 +162,7 @@ export function MovementDetailPage() {
       )}
 
       {mode === 'edit' && data.success ? (
-        <Card>
+        <Card className="flex flex-col gap-4">
           <MovementForm
             boxes={names.boxes!}
             members={names.members!}
@@ -161,11 +176,13 @@ export function MovementDetailPage() {
               setMode('view')
             }}
             onSubmit={(next) => {
-              const ok = run(() => api.updateMovement(movement, next, me), 'Movimiento actualizado', next)
+              const ok = run(() => api.updateMovement(movement, next, me, changeReason), 'Movimiento actualizado', next)
               if (ok) setDraft(null)
               return ok
             }}
           />
+          <p className="-mt-2 text-xs text-muted-foreground">El motivo se guarda en el historial junto con el cambio.</p>
+          {reasonField}
         </Card>
       ) : (
         <Card>
@@ -209,7 +226,7 @@ export function MovementDetailPage() {
                 boxId: kind === 'box' ? ref : null,
                 paidBy: kind === 'member' ? ref : null,
               }
-              run(() => api.updateMovement(movement, next, me), 'Marcado como pagado')
+              run(() => api.updateMovement(movement, next, me, changeReason), 'Marcado como pagado')
             }}
           >
             <Field id="pay-with" label="Pagado desde" className="min-w-56 flex-1">
@@ -238,6 +255,7 @@ export function MovementDetailPage() {
               Cancelar
             </Button>
           </form>
+          <div className="mt-3">{reasonField}</div>
         </Card>
       )}
 
@@ -294,6 +312,11 @@ export function MovementDetailPage() {
                         ))}
                       {h.action === 'delete' && typeof h.after.deletedReason === 'string' && <li>Motivo: {h.after.deletedReason}</li>}
                     </ul>
+                  )}
+                  {h.action !== 'delete' && h.reason && (
+                    <p className="mt-1 whitespace-pre-wrap">
+                      <span className="text-muted-foreground">Motivo:</span> {h.reason}
+                    </p>
                   )}
                 </li>
               )

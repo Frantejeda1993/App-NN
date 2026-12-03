@@ -15,7 +15,8 @@ function seed() {
   const cocina = api.seedProject({
     title: 'Cocina',
     clientId: client.id,
-    status: 'en_proceso',
+    // Finalizado: su ganancia se reparte (en curso sería solo estimada).
+    status: 'finalizado',
     shares: { [NACHO]: 4000, [NAHUEL]: 4000, taller: 2000 },
   })
   const alquiler = api.seedGeneralExpense({ name: 'Alquiler', kind: 'fijo', category: 'Taller', amountCents: 20000, dayOfMonth: 1, shares: { [NACHO]: 5000, [NAHUEL]: 5000 } })

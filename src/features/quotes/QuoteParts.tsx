@@ -45,7 +45,20 @@ export function Breakdown({ b }: { b: ItemBreakdown }) {
 }
 
 /** Resumen: placas a comprar, subtotales, total, seña y aceptado. */
-export function QuoteSummary({ totals, depositBp, partial }: { totals: QuoteTotals; depositBp: number; partial: boolean }) {
+export function QuoteSummary({
+  totals,
+  depositBp,
+  partial,
+  recalc,
+  onRecalcChange,
+}: {
+  totals: QuoteTotals
+  depositBp: number
+  partial: boolean
+  /** Aceptación parcial: precios de lo aceptado recalculados (con `onRecalcChange`, se puede cambiar). */
+  recalc?: boolean
+  onRecalcChange?: (recalc: boolean) => void
+}) {
   const materials = totals.sheets.reduce((s, x) => s + x.costCents, 0)
   const row = (label: string, cents: number, strong = false) => (
     <div className={strong ? 'flex justify-between font-semibold' : 'flex justify-between'}>
@@ -87,7 +100,13 @@ export function QuoteSummary({ totals, depositBp, partial }: { totals: QuoteTota
         {totals.vatCents !== 0 && row('IVA', totals.vatCents)}
         {row('Total', totals.totalCents, true)}
         {depositBp > 0 && row(`Seña (${formatPercent(depositBp)})`, totals.depositCents)}
-        {partial && row('Total aceptado', totals.acceptedTotalCents, true)}
+        {partial && row(totals.recalculated ? 'Total aceptado (recalculado)' : 'Total aceptado', totals.acceptedTotalCents, true)}
+        {partial && onRecalcChange && (
+          <label className="mt-1 flex items-start gap-2 text-xs text-muted-foreground">
+            <input type="checkbox" className="mt-0.5" checked={recalc ?? false} onChange={(e) => onRecalcChange(e.target.checked)} />
+            <span>Recalcular los precios de lo aceptado (placas solo de esos muebles)</span>
+          </label>
+        )}
       </div>
       <Profit totals={totals} partial={partial} />
     </div>
