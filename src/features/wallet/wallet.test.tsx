@@ -231,6 +231,53 @@ describe('detalle: editar, eliminar e historial', () => {
     await userEvent.click(screen.getByRole('button', { name: /confirmar pago/i }))
     await waitFor(() => expect(api.movements.get(m.id)).toMatchObject({ status: 'pagado', boxId: banco.id, version: 2 }))
   })
+
+  it('al marcarlo pagado pide confirmar el importe y guarda el que cambió', async () => {
+    const { api, banco, cocina, bano } = seed()
+    const m = api.seedMovement({
+      type: 'gasto_proyecto',
+      status: 'pendiente_pago',
+      amountCents: 12000,
+      date: today,
+      projectSplits: [
+        { projectId: cocina.id, amountCents: 8000 },
+        { projectId: bano.id, amountCents: 4000 },
+      ],
+    })
+    renderApp(`/billetera/movimientos/${m.id}`, api)
+
+    await userEvent.click(await screen.findByRole('button', { name: /marcar pagado/i }))
+    const amount = screen.getByLabelText(/importe pagado/i)
+    expect(amount).toHaveValue('120,00')
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '150')
+    await userEvent.selectOptions(screen.getByLabelText(/pagado desde/i), `box:${banco.id}`)
+    await userEvent.click(screen.getByRole('button', { name: /confirmar pago/i }))
+    // Las partes entre proyectos se ajustan en proporción.
+    await waitFor(() =>
+      expect(api.movements.get(m.id)).toMatchObject({
+        status: 'pagado',
+        amountCents: 15000,
+        projectSplits: [
+          { projectId: cocina.id, amountCents: 10000 },
+          { projectId: bano.id, amountCents: 5000 },
+        ],
+      }),
+    )
+  })
+
+  it('no confirma un pago con importe vacío', async () => {
+    const { api, banco, cocina } = seed()
+    const m = api.seedMovement({ type: 'gasto_proyecto', status: 'pendiente_pago', amountCents: 12000, date: today, projectId: cocina.id })
+    renderApp(`/billetera/movimientos/${m.id}`, api)
+
+    await userEvent.click(await screen.findByRole('button', { name: /marcar pagado/i }))
+    await userEvent.clear(screen.getByLabelText(/importe pagado/i))
+    await userEvent.selectOptions(screen.getByLabelText(/pagado desde/i), `box:${banco.id}`)
+    await userEvent.click(screen.getByRole('button', { name: /confirmar pago/i }))
+    expect(await screen.findByText(/escribí un importe mayor a 0/i)).toBeInTheDocument()
+    expect(api.movements.get(m.id)).toMatchObject({ status: 'pendiente_pago', version: 1 })
+  })
 })
 
 describe('cobros y gastos en la ficha del proyecto', () => {

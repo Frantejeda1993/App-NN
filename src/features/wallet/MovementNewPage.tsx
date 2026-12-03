@@ -97,6 +97,16 @@ export function MovementNewPage() {
                 onCancel={() => navigate(back)}
               />
             }
+            onSubmitMany={(parts) => {
+              try {
+                notifyWrite(api.createMovements(parts, me), `Pago registrado en ${parts.length} partes`)
+                navigate(back, { replace: true })
+                return true
+              } catch (e) {
+                notifyError(e)
+                return false
+              }
+            }}
             onSubmit={(data) => {
               try {
                 notifyWrite(api.createMovement(data, me), 'Movimiento registrado')

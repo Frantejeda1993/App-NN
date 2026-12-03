@@ -1,3 +1,5 @@
+import { allocateByWeights } from './percent'
+
 /**
  * Cálculos de la billetera sobre movimientos (puros, en céntimos).
  * Los movimientos eliminados (baja lógica) no cuentan para nada.
@@ -141,4 +143,21 @@ export function diffMovement(
     before: before[f],
     after: after[f],
   }))
+}
+
+/**
+ * El mismo movimiento con otro importe (al confirmar un pago que cambió). Si
+ * estaba repartido entre proyectos, las partes se ajustan en proporción y
+ * siguen sumando el total.
+ */
+export function paidWithAmount<T extends Pick<WalletMovement, 'amountCents' | 'projectSplits'>>(m: T, amountCents: number): T {
+  if (amountCents === m.amountCents) return m
+  if (m.projectSplits.length === 0) return { ...m, amountCents }
+  const weights = Object.fromEntries(m.projectSplits.map((s, i) => [String(i), s.amountCents]))
+  const parts = allocateByWeights(amountCents, weights)
+  return {
+    ...m,
+    amountCents,
+    projectSplits: m.projectSplits.map((s, i) => ({ ...s, amountCents: parts[String(i)] })),
+  }
 }

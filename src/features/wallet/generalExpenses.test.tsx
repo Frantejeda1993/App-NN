@@ -12,7 +12,8 @@ const SHARES = { 'nacho@gmail.com': 5000, 'nahuel@gmail.com': 5000 }
 function seed() {
   const api = new FakeDataApi()
   const efectivo = api.seedBox('Efectivo')
-  return { api, efectivo }
+  const banco = api.seedBox('Banco')
+  return { api, efectivo, banco }
 }
 
 describe('gastos generales', () => {
@@ -133,5 +134,103 @@ describe('gastos generales', () => {
     await userEvent.click(within(fixed).getByRole('button', { name: /desactivar/i }))
     await waitFor(() => expect(api.generalExpenses.get(g.id)?.active).toBe(false))
     expect(within(fixed).queryByRole('link', { name: /registrar pago/i })).not.toBeInTheDocument()
+  })
+
+  it('el gasto se divide entre socios («Cómo se divide el gasto») y guarda las cajas habituales', async () => {
+    const { api, efectivo, banco } = seed()
+    renderApp('/billetera/gastos/nuevo?tipo=fijo', api)
+
+    expect(await screen.findByText('Cómo se divide el gasto')).toBeInTheDocument()
+    expect(screen.queryByText(/participación en la ganancia/i)).not.toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText(/nombre/i), 'Alquiler')
+    await userEvent.type(screen.getByLabelText(/importe habitual/i), '250')
+    const cajas = screen.getByRole('group', { name: /cajas de donde se paga/i })
+    await userEvent.type(within(cajas).getByLabelText('Banco'), '70')
+    await userEvent.type(within(cajas).getByLabelText('Efectivo'), '30')
+    await userEvent.click(screen.getByRole('button', { name: /crear gasto fijo/i }))
+
+    await waitFor(() => expect(api.generalExpenses.size).toBe(1))
+    expect([...api.generalExpenses.values()][0].payBoxes).toEqual({ [banco.id]: 7000, [efectivo.id]: 3000 })
+  })
+
+  it('no guarda cajas habituales que no suman 100 %', async () => {
+    const { api } = seed()
+    renderApp('/billetera/gastos/nuevo?tipo=fijo', api)
+    await userEvent.type(await screen.findByLabelText(/nombre/i), 'Luz')
+    await userEvent.type(screen.getByLabelText(/importe habitual/i), '80')
+    const cajas = screen.getByRole('group', { name: /cajas de donde se paga/i })
+    await userEvent.type(within(cajas).getByLabelText('Banco'), '50')
+    await userEvent.click(screen.getByRole('button', { name: /crear gasto fijo/i }))
+    expect(await screen.findByText(/no se puede guardar: faltan/i)).toBeInTheDocument()
+    expect(api.generalExpenses.size).toBe(0)
+  })
+
+  it('el pago arranca con las cajas habituales y reparte el importe entre ellas', async () => {
+    const { api, efectivo, banco } = seed()
+    const g = api.seedGeneralExpense({
+      name: 'Alquiler',
+      kind: 'fijo',
+      category: 'Taller',
+      amountCents: 25000,
+      dayOfMonth: 1,
+      shares: SHARES,
+      payBoxes: { [banco.id]: 6000, [efectivo.id]: 4000 },
+    })
+    renderApp(`/billetera/nuevo?tipo=gasto_general&gasto=${g.id}`, api)
+
+    expect(await screen.findByLabelText(/repartir entre varias cajas/i)).toBeChecked()
+    await userEvent.click(screen.getByRole('button', { name: /registrar movimiento/i }))
+
+    await waitFor(() => expect(api.movements.size).toBe(2))
+    const parts = [...api.movements.values()].map((m) => ({ boxId: m.boxId, paidBy: m.paidBy, amountCents: m.amountCents, generalExpenseId: m.generalExpenseId }))
+    expect(parts).toEqual(
+      expect.arrayContaining([
+        { boxId: banco.id, paidBy: null, amountCents: 15000, generalExpenseId: g.id },
+        { boxId: efectivo.id, paidBy: null, amountCents: 10000, generalExpenseId: g.id },
+      ]),
+    )
+  })
+
+  it('parte la pone un socio de su bolsillo (el taller le debe) y el resto sale de la caja', async () => {
+    const { api, efectivo } = seed()
+    const g = api.seedGeneralExpense({
+      name: 'Luz',
+      kind: 'fijo',
+      category: 'Servicios',
+      amountCents: 10000,
+      dayOfMonth: 1,
+      shares: SHARES,
+      payBoxes: { [efectivo.id]: 10000 },
+    })
+    renderApp(`/billetera/nuevo?tipo=gasto_general&gasto=${g.id}`, api)
+
+    await userEvent.click(await screen.findByLabelText(/parte un socio y el resto las cajas/i))
+    await userEvent.selectOptions(screen.getByLabelText(/socio que pone una parte/i), 'nacho@gmail.com')
+    await userEvent.type(screen.getByLabelText(/cuánto pone el socio/i), '30')
+    expect(screen.getByLabelText(/caja del resto/i)).toHaveValue(efectivo.id)
+    await userEvent.click(screen.getByRole('button', { name: /registrar movimiento/i }))
+
+    await waitFor(() => expect(api.movements.size).toBe(2))
+    const parts = [...api.movements.values()].map((m) => ({ boxId: m.boxId, paidBy: m.paidBy, amountCents: m.amountCents }))
+    expect(parts).toEqual(
+      expect.arrayContaining([
+        { boxId: null, paidBy: 'nacho@gmail.com', amountCents: 3000 },
+        { boxId: efectivo.id, paidBy: null, amountCents: 7000 },
+      ]),
+    )
+  })
+
+  it('no deja que el socio ponga todo o más con la opción repartida', async () => {
+    const { api, efectivo } = seed()
+    const g = api.seedGeneralExpense({ name: 'Luz', kind: 'fijo', category: 'Servicios', amountCents: 10000, dayOfMonth: 1, shares: SHARES })
+    renderApp(`/billetera/nuevo?tipo=gasto_general&gasto=${g.id}`, api)
+
+    await userEvent.click(await screen.findByLabelText(/parte un socio y el resto las cajas/i))
+    await userEvent.selectOptions(screen.getByLabelText(/socio que pone una parte/i), 'nacho@gmail.com')
+    await userEvent.type(screen.getByLabelText(/cuánto pone el socio/i), '100')
+    await userEvent.selectOptions(screen.getByLabelText(/caja del resto/i), efectivo.id)
+    await userEvent.click(screen.getByRole('button', { name: /registrar movimiento/i }))
+    expect(await screen.findByText(/tiene que ser menos que el total/i)).toBeInTheDocument()
+    expect(api.movements.size).toBe(0)
   })
 })

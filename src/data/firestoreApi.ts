@@ -301,6 +301,10 @@ export function createFirestoreDataApi(db: Firestore): DataApi {
       return createMovement(db, input, by)
     },
 
+    createMovements(inputs, by) {
+      return createMovements(db, inputs, by)
+    },
+
     createDistribution(input, by) {
       return createMovements(db, distributionMovements(input), by)
     },

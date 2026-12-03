@@ -356,6 +356,14 @@ export class FakeDataApi implements DataApi {
   }
 
   /** Todos o ninguno, como el lote real. */
+  createMovements(inputs: unknown[], by: string) {
+    const parsed = inputs.map((m) => MovementDataSchema.parse(m))
+    if (parsed.length === 0) throw new Error('No hay movimientos para registrar')
+    const ids = parsed.map((data) => this.addMovement(data, by))
+    return this.done(ids[0])
+  }
+
+  /** Todos o ninguno, como el lote real. */
   createDistribution(input: DistributionInput, by: string) {
     const parsed = distributionMovements(input).map((m) => MovementDataSchema.parse(m))
     if (parsed.length === 0) throw new Error('No hay movimientos para registrar')

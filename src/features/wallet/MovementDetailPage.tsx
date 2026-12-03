@@ -2,13 +2,13 @@ import { ArrowLeft, Pencil, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { Badge, Card, Field, Select, Textarea } from '@/components/ui/form'
+import { Badge, Card, Field, Input, Select, Textarea } from '@/components/ui/form'
 import { useData, useMyEmail } from '@/data/DataProvider'
 import type { Movement } from '@/data/api'
 import { useGeneralExpenses, useMovementHistory, useMovements } from '@/data/hooks'
 import { formatDateEs } from '@/domain/dates'
-import { formatEuros } from '@/domain/money'
-import { diffMovement, displaySign, memberDebts } from '@/domain/wallet'
+import { formatEuros, parseEuros } from '@/domain/money'
+import { diffMovement, displaySign, memberDebts, paidWithAmount } from '@/domain/wallet'
 import { notifyError, notifyWrite } from '@/lib/notify'
 import { MovementDataSchema, type MovementData } from '@/model'
 import { Amount } from './Amount'
@@ -37,6 +37,9 @@ export function MovementDetailPage() {
   /** Último intento de edición rechazado por el servidor (para no perderlo). */
   const [draft, setDraft] = useState<MovementData | null>(null)
   const [payWith, setPayWith] = useState('')
+  /** Importe que se paga (puede ser distinto del que se cargó como pendiente). */
+  const [payAmount, setPayAmount] = useState('')
+  const [payError, setPayError] = useState('')
   const movement = movements?.find((m) => m.id === id)
   const debts = useMemo(() => memberDebts(movements ?? []), [movements])
 
@@ -56,6 +59,14 @@ export function MovementDetailPage() {
     setBaseVersion(next === 'view' ? null : movement.version)
     setModeState(next)
     if (next !== 'view') setChangeReason('')
+    if (next === 'pay') {
+      setPayAmount(formatEuros(movement.amountCents).replace(/\s?€/, ''))
+      setPayError('')
+      // Un gasto general arranca con la caja de donde se paga habitualmente (la de más %).
+      const usual = generalExpenses?.find((g) => g.id === movement.generalExpenseId)?.payBoxes ?? {}
+      const top = Object.entries(usual).sort((a, b) => b[1] - a[1])[0]?.[0]
+      setPayWith(top && names.boxes?.some((b) => b.id === top && b.active) ? `box:${top}` : '')
+    }
   }
 
   const reasonField = (
@@ -220,15 +231,40 @@ export function MovementDetailPage() {
             onSubmit={(e) => {
               e.preventDefault()
               const [kind, ref] = payWith.split(':')
-              const next: MovementData = {
-                ...data.data,
+              const cents = parseEuros(payAmount)
+              if (cents === null || cents <= 0) {
+                setPayError('Escribí un importe mayor a 0')
+                return
+              }
+              const next = MovementDataSchema.safeParse({
+                ...paidWithAmount(data.data, cents),
                 status: 'pagado',
                 boxId: kind === 'box' ? ref : null,
                 paidBy: kind === 'member' ? ref : null,
+              })
+              if (!next.success) {
+                setPayError(next.error.issues[0]?.message ?? 'Revisá los datos del pago')
+                return
               }
-              run(() => api.updateMovement(movement, next, me, changeReason), 'Marcado como pagado')
+              setPayError('')
+              run(() => api.updateMovement(movement, next.data, me, changeReason), 'Marcado como pagado')
             }}
           >
+            <Field
+              id="pay-amount"
+              label="Importe pagado (€)"
+              hint={`Cargado como pendiente: ${formatEuros(movement.amountCents)}. Cambialo si se pagó otro importe.`}
+              error={payError}
+              className="min-w-40 flex-1"
+            >
+              <Input
+                id="pay-amount"
+                inputMode="decimal"
+                value={payAmount}
+                aria-invalid={!!payError}
+                onChange={(e) => setPayAmount(e.target.value)}
+              />
+            </Field>
             <Field id="pay-with" label="Pagado desde" className="min-w-56 flex-1">
               <Select id="pay-with" value={payWith} onChange={(e) => setPayWith(e.target.value)}>
                 <option value="">Elegí…</option>

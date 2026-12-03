@@ -155,7 +155,9 @@ service cloud.firestore {
       return nonEmptyString(d.name, 200)
         && d.kind in ['fijo', 'esporadico']
         && isPositiveCents(d.amountCents)
-        && validShares(d.shares);
+        && validShares(d.shares)
+        // Cajas habituales (id → bp): opcional; el detalle lo valida el esquema zod.
+        && (!('payBoxes' in d) || (d.payBoxes is map && d.payBoxes.size() <= 10));
     }
 
     match /generalExpenses/{expenseId} {

@@ -4,13 +4,15 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, Field, Input, Select, Textarea } from '@/components/ui/form'
 import { useData, useMyEmail } from '@/data/DataProvider'
-import type { GeneralExpense, Member } from '@/data/api'
-import { useGeneralExpenses, useMembers, useWorkshopSettings } from '@/data/hooks'
+import type { Box, GeneralExpense, Member } from '@/data/api'
+import { useBoxes, useGeneralExpenses, useMembers, useWorkshopSettings } from '@/data/hooks'
+import { parseBoxShares } from '@/domain/generalExpenses'
 import { formatEuros, parseEuros } from '@/domain/money'
 import { bpMapToPercentInputs, defaultSharesFor, parsePercentInputs } from '@/domain/projects'
 import { SharesEditor } from '@/features/projects/SharesEditor'
 import { notifyError, notifyWrite } from '@/lib/notify'
 import { GeneralExpenseDataSchema, type GeneralExpenseData } from '@/model'
+import { BoxSharesEditor } from './BoxSharesEditor'
 import { payLink } from './generalExpenseLinks'
 import { Loading } from '@/components/ui/loading'
 
@@ -24,8 +26,9 @@ export function GeneralExpenseFormPage() {
   const expenses = useGeneralExpenses()
   const members = useMembers()
   const settings = useWorkshopSettings()
+  const boxes = useBoxes()
 
-  if (!expenses || !members || !settings) return <Loading />
+  if (!expenses || !members || !settings || !boxes) return <Loading />
   const existing = id ? expenses.find((g) => g.id === id) : undefined
   if (id && !existing) {
     return (
@@ -44,6 +47,7 @@ export function GeneralExpenseFormPage() {
       existing={existing}
       kind={kind}
       members={members}
+      boxes={boxes}
       initialShares={existing?.shares ?? defaultSharesFor(members, settings.settings.defaultShares)}
     />
   )
@@ -53,11 +57,13 @@ function Form({
   existing,
   kind,
   members,
+  boxes,
   initialShares,
 }: {
   existing?: GeneralExpense
   kind: 'fijo' | 'esporadico'
   members: Member[]
+  boxes: Box[]
   initialShares: Record<string, number>
 }) {
   const api = useData()
@@ -72,6 +78,7 @@ function Form({
   const [day, setDay] = useState(existing?.dayOfMonth ? String(existing.dayOfMonth) : '1')
   const [notes, setNotes] = useState(existing?.notes ?? '')
   const [shares, setShares] = useState(() => bpMapToPercentInputs(initialShares))
+  const [payBoxes, setPayBoxes] = useState(() => bpMapToPercentInputs(existing?.payBoxes ?? {}))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const back = '/billetera?tab=gastos'
 
@@ -82,6 +89,8 @@ function Form({
     if (amountCents === null || amountCents <= 0) errs.amountCents = 'Escribí un importe mayor a 0'
     const parsedShares = parsePercentInputs(shares)
     if (!parsedShares.ok) errs.shares = parsedShares.error
+    const parsedBoxes = parseBoxShares(payBoxes, true)
+    if (!parsedBoxes.ok) errs.payBoxes = parsedBoxes.error
     const data: GeneralExpenseData = {
       name,
       kind,
@@ -89,6 +98,7 @@ function Form({
       amountCents: amountCents ?? 0,
       dayOfMonth: kind === 'fijo' ? Number(day) : null,
       shares: parsedShares.shares ?? {},
+      payBoxes: parsedBoxes.ok ? parsedBoxes.shares : {},
       active: existing?.active ?? true,
       notes,
     }
@@ -165,10 +175,32 @@ function Form({
             <Textarea id="ge-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </Field>
           <div className="md:col-span-2">
-            <SharesEditor idPrefix="ge-share" members={members} value={shares} onChange={setShares} />
+            <SharesEditor
+              idPrefix="ge-share"
+              legend="Cómo se divide el gasto"
+              members={members}
+              value={shares}
+              onChange={setShares}
+            />
             {errors.shares && (
               <p role="alert" className="mt-1 text-sm text-destructive">
                 No se puede guardar: {errors.shares}
+              </p>
+            )}
+          </div>
+          <div className="md:col-span-2">
+            <BoxSharesEditor
+              idPrefix="ge-box"
+              legend="Cajas de donde se paga"
+              hint="Opcional. Al pagarlo se reparte entre estas cajas según el %; en cada pago lo podés cambiar."
+              optional
+              boxes={boxes}
+              value={payBoxes}
+              onChange={setPayBoxes}
+            />
+            {errors.payBoxes && (
+              <p role="alert" className="mt-1 text-sm text-destructive">
+                No se puede guardar: {errors.payBoxes}
               </p>
             )}
           </div>
