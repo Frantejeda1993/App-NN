@@ -282,15 +282,15 @@
     "semantic_hash": "70be4a440352b4cd13b02210bbf311cf"
   },
   "src/domain/generalExpenses.test.ts": {
-    "mtime": 1796329182.245399,
-    "seen": 1796329377.2146633,
-    "ast_hash": "19436c9e334b1cd852a36af239ce4532",
+    "mtime": 1796330425.6250856,
+    "seen": 1796330524.2209852,
+    "ast_hash": "5f302e367f0f78e40455e424f693c98e",
     "semantic_hash": ""
   },
   "src/domain/generalExpenses.ts": {
-    "mtime": 1796329028.1537228,
-    "seen": 1796329377.2146652,
-    "ast_hash": "91c33ba4d332fe1cf2be71fa3ba8f295",
+    "mtime": 1796330425.6250856,
+    "seen": 1796330524.2209876,
+    "ast_hash": "62070d3e516b9c11fc0463efd6e162ab",
     "semantic_hash": ""
   },
   "src/domain/money.test.ts": {
@@ -714,9 +714,9 @@
     "semantic_hash": ""
   },
   "src/features/wallet/MovementForm.tsx": {
-    "mtime": 1796329108.4778674,
-    "seen": 1796329377.2148438,
-    "ast_hash": "07f3f5e51436ed8926996ed1e8e5848a",
+    "mtime": 1796330448.0333233,
+    "seen": 1796330524.2211676,
+    "ast_hash": "8a9b0b6d2385bb822694fa8bb47a6c77",
     "semantic_hash": ""
   },
   "src/features/wallet/MovementNewPage.tsx": {
@@ -762,9 +762,9 @@
     "semantic_hash": "c0a6473a55e843b9c3e0496f40996c5e"
   },
   "src/features/wallet/generalExpenses.test.tsx": {
-    "mtime": 1796329176.7901027,
-    "seen": 1796329377.2148614,
-    "ast_hash": "b51bc8cb98c47d77510c1ba8dd30ea10",
+    "mtime": 1796330465.3651946,
+    "seen": 1796330524.2211857,
+    "ast_hash": "6c2922ef5891bea6f50ac25627f26d3f",
     "semantic_hash": ""
   },
   "src/features/wallet/labels.ts": {
@@ -966,9 +966,9 @@
     "semantic_hash": "e42653f9508dd09cb7d6e32bded5bff0"
   },
   "CLAUDE.md": {
-    "mtime": 1796329369.0188475,
-    "seen": 1796329377.21494,
-    "ast_hash": "4e4cf72bc7b26e08e28aee17256d1648",
+    "mtime": 1796330516.993383,
+    "seen": 1796330524.2212656,
+    "ast_hash": "ead074ae3007e98d94630193a61b01d7",
     "semantic_hash": ""
   },
   "README.md": {
@@ -1209,6 +1209,12 @@
     "mtime": 1796329028.107167,
     "seen": 1796329377.2148314,
     "ast_hash": "1f711c372060781399ed7b007d7b71ef",
+    "semantic_hash": ""
+  },
+  "src/features/wallet/BoxAmountsEditor.tsx": {
+    "mtime": 1796330447.988773,
+    "seen": 1796330524.221153,
+    "ast_hash": "96623821e94cd773611641bcb4f2362f",
     "semantic_hash": ""
   }
 }

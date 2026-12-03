@@ -179,6 +179,10 @@ describe('gastos generales', () => {
     renderApp(`/billetera/nuevo?tipo=gasto_general&gasto=${g.id}`, api)
 
     expect(await screen.findByLabelText(/repartir entre varias cajas/i)).toBeChecked()
+    // Se pide un importe por caja, precargado según los % habituales.
+    const cajas = screen.getByRole('group', { name: /cuánto sale de cada caja/i })
+    expect(within(cajas).getByLabelText('Banco')).toHaveValue('150,00')
+    expect(within(cajas).getByLabelText('Efectivo')).toHaveValue('100,00')
     await userEvent.click(screen.getByRole('button', { name: /registrar movimiento/i }))
 
     await waitFor(() => expect(api.movements.size).toBe(2))
@@ -232,5 +236,39 @@ describe('gastos generales', () => {
     await userEvent.click(screen.getByRole('button', { name: /registrar movimiento/i }))
     expect(await screen.findByText(/tiene que ser menos que el total/i)).toBeInTheDocument()
     expect(api.movements.size).toBe(0)
+  })
+
+  it('los importes por caja se pueden cambiar y tienen que sumar el total', async () => {
+    const { api, efectivo, banco } = seed()
+    const g = api.seedGeneralExpense({
+      name: 'Alquiler',
+      kind: 'fijo',
+      category: 'Taller',
+      amountCents: 25000,
+      dayOfMonth: 1,
+      shares: SHARES,
+      payBoxes: { [banco.id]: 5000, [efectivo.id]: 5000 },
+    })
+    renderApp(`/billetera/nuevo?tipo=gasto_general&gasto=${g.id}`, api)
+
+    const cajas = await screen.findByRole('group', { name: /cuánto sale de cada caja/i })
+    const bancoInput = within(cajas).getByLabelText('Banco')
+    await userEvent.clear(bancoInput)
+    await userEvent.type(bancoInput, '200')
+    await userEvent.click(screen.getByRole('button', { name: /registrar movimiento/i }))
+    expect(await screen.findByText(/tienen que sumar/i)).toBeInTheDocument()
+    expect(api.movements.size).toBe(0)
+
+    const efectivoInput = within(cajas).getByLabelText('Efectivo')
+    await userEvent.clear(efectivoInput)
+    await userEvent.type(efectivoInput, '50')
+    await userEvent.click(screen.getByRole('button', { name: /registrar movimiento/i }))
+    await waitFor(() => expect(api.movements.size).toBe(2))
+    expect([...api.movements.values()].map((m) => [m.boxId, m.amountCents])).toEqual(
+      expect.arrayContaining([
+        [banco.id, 20000],
+        [efectivo.id, 5000],
+      ]),
+    )
   })
 })

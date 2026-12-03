@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dueFixedExpenses, fixedExpenseStatus, monthKey, parseBoxShares, splitGeneralExpensePayment } from './generalExpenses'
+import { dueFixedExpenses, fixedExpenseStatus, monthKey, parseBoxShares, splitGeneralExpensePayment, suggestBoxAmounts } from './generalExpenses'
 
 const alquiler = { id: 'g1', kind: 'fijo' as const, dayOfMonth: 5, active: true }
 const mv = (over: Partial<{ generalExpenseId: string | null; date: string; deleted: boolean; status: 'pagado' | 'pendiente_pago'; type: string }>) => ({
@@ -64,23 +64,29 @@ describe('dueFixedExpenses', () => {
 })
 
 describe('splitGeneralExpensePayment', () => {
-  it('reparte el total entre las cajas según su % y las partes suman el total', () => {
-    const parts = splitGeneralExpensePayment({ totalCents: 10001, boxes: { b1: 5000, b2: 5000 } })
-    expect(parts.reduce((s, p) => s + p.amountCents, 0)).toBe(10001)
-    expect(parts.every((p) => p.boxId && p.paidBy === null)).toBe(true)
-  })
-
-  it('lo del socio va aparte y el resto sale de las cajas', () => {
-    expect(splitGeneralExpensePayment({ totalCents: 10000, partner: { email: 'a@b.com', amountCents: 2500 }, boxes: { b1: 10000 } })).toEqual([
+  it('un movimiento por caja con su importe; lo del socio va aparte', () => {
+    expect(
+      splitGeneralExpensePayment({ totalCents: 10000, partner: { email: 'a@b.com', amountCents: 2500 }, boxes: { b1: 5000, b2: 2500 } }),
+    ).toEqual([
       { boxId: null, paidBy: 'a@b.com', amountCents: 2500 },
-      { boxId: 'b1', paidBy: null, amountCents: 7500 },
+      { boxId: 'b1', paidBy: null, amountCents: 5000 },
+      { boxId: 'b2', paidBy: null, amountCents: 2500 },
     ])
   })
 
-  it('no registra partes de 0 € y no deja que el socio ponga más que el total', () => {
-    expect(splitGeneralExpensePayment({ totalCents: 100, boxes: { b1: 10000, b2: 0 } })).toEqual([{ boxId: 'b1', paidBy: null, amountCents: 100 }])
-    expect(() => splitGeneralExpensePayment({ totalCents: 100, partner: { email: 'a@b.com', amountCents: 101 }, boxes: { b1: 10000 } })).toThrow()
+  it('las cajas tienen que sumar el total menos lo del socio; las de 0 € no se registran', () => {
+    expect(splitGeneralExpensePayment({ totalCents: 100, boxes: { b1: 100, b2: 0 } })).toEqual([{ boxId: 'b1', paidBy: null, amountCents: 100 }])
+    expect(() => splitGeneralExpensePayment({ totalCents: 100, boxes: { b1: 60, b2: 30 } })).toThrow(/tienen que sumar/)
+    expect(() => splitGeneralExpensePayment({ totalCents: 100, partner: { email: 'a@b.com', amountCents: 101 }, boxes: {} })).toThrow()
     expect(() => splitGeneralExpensePayment({ totalCents: 100, boxes: {} })).toThrow(/caja/)
+  })
+})
+
+describe('suggestBoxAmounts', () => {
+  it('reparte el resto según las cajas habituales y suma exacto', () => {
+    expect(suggestBoxAmounts(10001, { b1: 5000, b2: 5000 })).toEqual({ b1: 5001, b2: 5000 })
+    expect(suggestBoxAmounts(0, { b1: 10000 })).toEqual({})
+    expect(suggestBoxAmounts(500, {})).toEqual({})
   })
 })
 
