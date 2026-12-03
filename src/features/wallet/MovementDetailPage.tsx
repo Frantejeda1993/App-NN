@@ -276,7 +276,7 @@ export function MovementDetailPage() {
               <Textarea id="delete-reason" placeholder="Ej.: cargado dos veces" value={reason} onChange={(e) => setReason(e.target.value)} />
             </Field>
             <div className="flex gap-2">
-              <Button type="submit" disabled={!reason.trim()} className="bg-destructive hover:bg-destructive/90">
+              <Button type="submit" disabled={!reason.trim()} className="bg-destructive hover:bg-destructive/90 bw:hover:bg-destructive">
                 Eliminar
               </Button>
               <Button variant="outline" onClick={() => setMode('view')}>
@@ -296,7 +296,7 @@ export function MovementDetailPage() {
             {[...history].reverse().map((h) => {
               const changes = h.before ? diffMovement(h.before, h.after) : []
               return (
-                <li key={h.id} className="border-l-2 border-primary/40 pl-3 text-sm">
+                <li key={h.id} className="border-l-2 border-primary/40 bw:border-primary pl-3 text-sm">
                   <p>
                     <span className="font-medium">{ACTION_LABELS[h.action]}</span> por {names.memberName(h.by)}
                     {h.at && <span className="text-muted-foreground"> · {h.at.toLocaleString('es-ES')}</span>}

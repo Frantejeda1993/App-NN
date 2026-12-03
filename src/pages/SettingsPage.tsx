@@ -13,6 +13,7 @@ import { notifyError, notifyWrite } from '@/lib/notify'
 import { WorkshopSettingsSchema } from '@/model'
 import { Loading } from '@/components/ui/loading'
 import { useUnsavedChanges } from '@/lib/useUnsavedChanges'
+import { THEME_CHOICES, THEME_LABELS, useThemeChoice } from '@/lib/theme'
 
 const FormSchema = WorkshopSettingsSchema.pick({
   name: true,
@@ -52,6 +53,7 @@ export function SettingsPage() {
   return (
     <section className="flex max-w-xl flex-col gap-4">
       <h1 className="text-2xl font-semibold tracking-tight">Ajustes</h1>
+      <ThemeCard />
       <Card data-tour="ajustes-taller">
         <h2 className="mb-1 font-semibold">Datos del taller</h2>
         <p className="mb-3 text-sm text-muted-foreground">Salen en el encabezado y el pie de los presupuestos en PDF.</p>
@@ -164,7 +166,7 @@ function DefaultSharesCard() {
         Con esta participación arranca cada proyecto nuevo. Después se puede cambiar en cada uno.
       </p>
       {discarded && (
-        <p role="note" className="mb-3 rounded-lg bg-warning/12 p-3 text-sm text-warning ring-1 ring-inset ring-warning/25">
+        <p role="note" className="mb-3 rounded-lg bg-warning/12 p-3 text-sm text-warning ring-1 ring-inset ring-warning/25 bw:bg-transparent bw:ring-warning">
           El reparto guardado incluía a un socio que ya no está activo, así que se usa partes iguales. Revisalo y guardalo de nuevo.
         </p>
       )}
@@ -213,6 +215,30 @@ function TourCard() {
       <Button variant="outline" onClick={tour.start}>
         Repetir el tour
       </Button>
+    </Card>
+  )
+}
+
+/** Modo de color (se recuerda en este dispositivo). */
+function ThemeCard() {
+  const [choice, setChoice] = useThemeChoice()
+  return (
+    <Card>
+      <fieldset>
+        <legend className="mb-1 font-semibold">Modo de color</legend>
+        <p className="mb-3 text-sm text-muted-foreground">Se recuerda en este dispositivo.</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {THEME_CHOICES.map((c) => (
+            <label
+              key={c}
+              className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent has-[:checked]:font-medium has-[:checked]:text-accent-foreground"
+            >
+              <input type="radio" className="accent-current" name="theme" value={c} checked={choice === c} onChange={() => setChoice(c)} />
+              {THEME_LABELS[c]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
     </Card>
   )
 }

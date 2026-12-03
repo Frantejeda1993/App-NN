@@ -178,7 +178,7 @@ export function ClientDetailPage() {
         ) : (
           <ol aria-label="Historial de contactos" className="flex flex-col gap-3">
             {contacts.map((k) => (
-              <li key={k.id} className="border-l-2 border-primary/40 pl-3">
+              <li key={k.id} className="border-l-2 border-primary/40 bw:border-primary pl-3">
                 <p className="text-sm">
                   <span className="font-medium">{formatDateEs(k.date)}</span> · {CHANNEL_LABELS[k.channel]} ·{' '}
                   <span className="text-muted-foreground">por {memberName(k.createdBy)}</span>

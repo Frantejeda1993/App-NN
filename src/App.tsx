@@ -19,9 +19,12 @@ import { WalletPage } from '@/features/wallet/WalletPage'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
 import { SettingsPage } from '@/pages/SettingsPage'
+import { useSystemThemeSync } from '@/lib/theme'
 
 export function AppRoutes() {
   const { status } = useAuth()
+  // «Automático» sigue al sistema también si cambia con la app abierta.
+  useSystemThemeSync()
 
   if (status === 'loading') {
     return (

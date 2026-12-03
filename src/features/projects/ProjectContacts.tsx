@@ -65,7 +65,7 @@ export function ProjectContacts({ client, projectId }: { client: Client; project
       ) : (
         <ol aria-label="Contactos del proyecto" className="flex flex-col gap-3">
           {visible.map((k) => (
-            <li key={k.id} className="border-l-2 border-primary/40 pl-3">
+            <li key={k.id} className="border-l-2 border-primary/40 bw:border-primary pl-3">
               <p className="flex flex-wrap items-center gap-1 text-sm">
                 <span className="font-medium">{formatDateEs(k.date)}</span> · {CHANNEL_LABELS[k.channel]} ·{' '}
                 <span className="text-muted-foreground">por {memberName(k.createdBy)}</span>

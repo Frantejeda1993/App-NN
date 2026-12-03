@@ -6,9 +6,9 @@ const control = [
   // min-w-0 + max-w-full: un selector con opciones largas nunca ensancha la página (desborde en celular).
   'w-full min-w-0 max-w-full rounded-lg border border-input bg-card px-3 py-2 text-base text-foreground shadow-xs md:text-sm',
   'transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground',
-  'hover:border-primary/40 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25',
+  'hover:border-primary/40 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/25 bw:hover:border-primary bw:focus-visible:ring-ring',
   'disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60',
-  'aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive/25',
+  'aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive/25 bw:aria-[invalid=true]:focus-visible:ring-destructive',
 ].join(' ')
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
@@ -76,6 +76,8 @@ export function Badge({
       className={cn(
         'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
         tones[tone],
+        // Blanco y negro: sin tinte gris, solo el contorno (el texto dice el estado).
+        'bw:bg-transparent bw:ring-current',
         className,
       )}
       {...props}

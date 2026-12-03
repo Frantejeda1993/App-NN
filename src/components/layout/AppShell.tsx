@@ -19,7 +19,7 @@ function UserBadge() {
       {user?.photoURL ? (
         <img src={user.photoURL} alt="" className="size-8 rounded-full ring-2 ring-sidebar-border" referrerPolicy="no-referrer" />
       ) : (
-        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-sidebar-primary/20 text-sm font-semibold text-sidebar-primary">
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-sidebar-primary/20 text-sm bw:bg-transparent bw:ring-1 bw:ring-sidebar-primary font-semibold text-sidebar-primary">
           {name.charAt(0).toUpperCase()}
         </span>
       )}
