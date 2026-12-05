@@ -43,6 +43,17 @@ describe('Inicio: avisos de contacto', () => {
       expect(screen.queryByText(name)).not.toBeInTheDocument()
     }
   })
+
+  it('un cliente nunca contactado, dado de alta hace mucho, no rompe el inicio', async () => {
+    const api = new FakeDataApi()
+    api.settings = { ...api.settings, contactAlertDays: 14 }
+    const nuevo = api.seedClient({ name: 'Nunca contactado', lastContactAt: null })
+    api.clients.set(nuevo.id, { ...nuevo, createdAt: Timestamp.fromDate(new Date(2025, 0, 1)) })
+    renderApp('/', api)
+
+    const stale = await screen.findByRole('list', { name: 'Sin contacto hace más de 14 días' })
+    expect(within(stale).getByRole('link', { name: /nunca contactado/i })).toHaveTextContent(/desde el alta/i)
+  })
 })
 
 describe('Inicio: gastos fijos por pagar', () => {

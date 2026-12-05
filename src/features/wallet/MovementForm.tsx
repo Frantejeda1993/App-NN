@@ -4,11 +4,10 @@ import { Button } from '@/components/ui/button'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import type { Box, GeneralExpense, Member, Project } from '@/data/api'
 import { todayIso } from '@/domain/dates'
-import { splitGeneralExpensePayment, parseBoxShares } from '@/domain/generalExpenses'
+import { splitGeneralExpensePayment, suggestBoxAmounts } from '@/domain/generalExpenses'
 import { formatEuros, parseEuros } from '@/domain/money'
-import { bpMapToPercentInputs } from '@/domain/projects'
 import { MEMBER_MOVEMENT_TYPES, MovementDataSchema, shapeMovement, type MovementData, type MovementType } from '@/model'
-import { BoxSharesEditor } from './BoxSharesEditor'
+import { BoxAmountsEditor } from './BoxAmountsEditor'
 import { FORM_TYPES, TYPE_LABELS } from './labels'
 
 const toInput = (cents: number) => formatEuros(cents).replace(/\s?€/, '')
@@ -26,7 +25,7 @@ const SHOWN_INLINE = new Set([
   'category',
   'description',
   'generalExpenseId',
-  'boxShares',
+  'boxAmounts',
   'partnerAmount',
 ])
 
@@ -96,9 +95,11 @@ export function MovementForm({
   const [boxId, setBoxId] = useState(
     initial?.boxId ?? (Object.keys(initialPayBoxes).length === 1 ? Object.keys(initialPayBoxes)[0] : ''),
   )
-  // Pago repartido entre varias cajas (% por caja), precargado con las cajas habituales del gasto.
+  // Pago repartido entre varias cajas (importe por caja). Mientras no se toquen, los
+  // importes salen de las cajas habituales del gasto (`payWeights`) aplicadas al resto.
   const [boxSplit, setBoxSplit] = useState(Object.keys(initialPayBoxes).length > 1)
-  const [boxShares, setBoxShares] = useState(() => bpMapToPercentInputs(initialPayBoxes))
+  const [payWeights, setPayWeights] = useState<Record<string, number>>(initialPayBoxes)
+  const [boxAmounts, setBoxAmounts] = useState<Record<string, string> | null>(null)
   const [partnerAmount, setPartnerAmount] = useState('')
   const [toBoxId, setToBoxId] = useState(initial?.toBoxId ?? '')
   const [paidBy, setPaidBy] = useState(initial?.paidBy ?? '')
@@ -150,7 +151,8 @@ export function MovementForm({
     const usual = Object.keys(g.payBoxes)
     if (usual.length > 0) {
       setBoxSplit(usual.length > 1)
-      setBoxShares(bpMapToPercentInputs(g.payBoxes))
+      setPayWeights(g.payBoxes)
+      setBoxAmounts(null)
       if (usual.length === 1) setBoxId(usual[0])
     }
   }
@@ -159,18 +161,21 @@ export function MovementForm({
   const multiPay = type === 'gasto_general' && !!onSubmitMany
   // Si se cambió a otro tipo con «mixto» elegido, vale como caja.
   const payerMode = !multiPay && payer === 'mixto' ? 'box' : payer
+  // Lo que tienen que poner las cajas: el total menos lo del socio.
+  const totalCents = parseEuros(amount)
+  const partnerCents = payerMode === 'mixto' ? (parseEuros(partnerAmount) ?? 0) : 0
+  const boxesTarget = totalCents !== null && totalCents > 0 ? totalCents - partnerCents : null
+  const shownBoxAmounts =
+    boxAmounts ??
+    Object.fromEntries(
+      Object.entries(suggestBoxAmounts(boxesTarget ?? 0, payWeights)).map(([id, c]) => [id, toInput(c)]),
+    )
 
   /**
    * Pago repartido de un gasto general: un movimiento por caja y, si corresponde,
    * otro por lo que puso el socio. Devuelve null si hay errores (quedan en `errs`).
    */
   function paymentParts(total: number, errs: Record<string, string>): MovementData[] | null {
-    let boxes: Record<string, number> = {}
-    if (boxSplit) {
-      const parsed = parseBoxShares(boxShares)
-      if (parsed.ok) boxes = parsed.shares
-      else errs.boxShares = parsed.error
-    } else if (boxId) boxes = { [boxId]: 10000 }
     let partner: { email: string; amountCents: number } | null = null
     if (payerMode === 'mixto') {
       if (!paidBy) errs.paidBy = 'Elegí el socio'
@@ -179,13 +184,23 @@ export function MovementForm({
       else if (cents >= total) errs.partnerAmount = 'Tiene que ser menos que el total (si lo pagó todo, elegí «Lo pagó un socio»)'
       else partner = { email: paidBy, amountCents: cents }
     }
-    if (!boxSplit && !boxId) errs.boxId = 'Elegí la caja'
+    const rest = total - (partner?.amountCents ?? 0)
+    let boxes: Record<string, number> = {}
+    if (boxSplit) {
+      for (const [id, raw] of Object.entries(shownBoxAmounts)) {
+        if (!raw.trim()) continue
+        const cents = parseEuros(raw)
+        if (cents === null || cents < 0) errs.boxAmounts = 'Cada caja necesita un importe válido'
+        else boxes[id] = cents
+      }
+    } else if (boxId) boxes = { [boxId]: rest }
+    else errs.boxId = 'Elegí la caja'
     if (Object.keys(errs).length > 0) return null
     let parts
     try {
       parts = splitGeneralExpensePayment({ totalCents: total, partner, boxes })
     } catch (e) {
-      errs.boxShares = e instanceof Error ? e.message : String(e)
+      errs.boxAmounts = e instanceof Error ? e.message : String(e)
       return null
     }
     const out: MovementData[] = []
@@ -493,20 +508,15 @@ export function MovementForm({
                       Repartir entre varias cajas
                     </label>
                     {boxSplit ? (
-                      <>
-                        <BoxSharesEditor
-                          idPrefix="mv-boxshare"
-                          legend={payerMode === 'mixto' ? 'Cajas (lo que no pone el socio)' : 'Cajas'}
-                          boxes={activeBoxes}
-                          value={boxShares}
-                          onChange={setBoxShares}
-                        />
-                        {errors.boxShares && (
-                          <p role="alert" className="text-sm text-destructive">
-                            {errors.boxShares}
-                          </p>
-                        )}
-                      </>
+                      <BoxAmountsEditor
+                        idPrefix="mv-boxamount"
+                        legend={payerMode === 'mixto' ? 'Cuánto sale de cada caja (lo que no pone el socio)' : 'Cuánto sale de cada caja'}
+                        boxes={activeBoxes}
+                        value={shownBoxAmounts}
+                        onChange={setBoxAmounts}
+                        targetCents={boxesTarget}
+                        error={errors.boxAmounts}
+                      />
                     ) : (
                       boxSelect('mv-box', payerMode === 'mixto' ? 'Caja del resto *' : 'Caja *', boxId, setBoxId, errors.boxId)
                     )}

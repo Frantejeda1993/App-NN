@@ -1,4 +1,4 @@
-import { daysBetween } from './dates'
+import { daysBetween, relativeDays } from './dates'
 
 /**
  * Enlace directo a WhatsApp. Un número español de 9 dígitos (empieza con 6, 7,
@@ -56,6 +56,16 @@ function lastTouch(c: AlertableClient): string | null {
   if (c.lastContactAt) return c.lastContactAt
   const created = c.createdAt?.toDate?.()
   return created && !Number.isNaN(created.getTime()) ? created.toISOString().slice(0, 10) : null
+}
+
+/**
+ * Cuánto hace que no se lo contacta, para un cliente de `stale`: «hace 20 días»,
+ * o «desde el alta (hace 300 días)» si nunca se lo contactó.
+ */
+export function staleSince(c: AlertableClient, today: string): string {
+  if (c.lastContactAt) return relativeDays(c.lastContactAt, today)
+  const touch = lastTouch(c)
+  return touch ? `desde el alta (${relativeDays(touch, today)})` : 'nunca'
 }
 
 /**

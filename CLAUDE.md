@@ -108,8 +108,9 @@ tocaste `firestore.rules`, también `npm run test:rules` (o el CI, que corre con
   la vista 3D sin trasera); `edgeMeters` lo pasa a metros. Sin porcentaje (ítems viejos) manda `meters`.
 - **Gastos generales**: `shares` = «Cómo se divide el gasto» entre socios y taller (manda en el
   panel). `payBoxes` = cajas de donde se paga habitualmente (id → bp, suman 100 % o vacío): solo
-  precarga el pago. Un pago se puede repartir entre varias cajas y/o una parte del bolsillo de un
-  socio (`splitGeneralExpensePayment`, deuda del taller con él): un `gasto_general` por parte, en un
+  precarga el pago (`suggestBoxAmounts`). Un pago se puede repartir entre varias cajas (con un
+  **importe** por caja, no %, que tiene que sumar el total menos lo del socio) y/o una parte del
+  bolsillo de un socio (`splitGeneralExpensePayment`, deuda del taller con él): un `gasto_general` por parte, en un
   solo lote (`createMovements`). Al marcar pagado un gasto pendiente se confirma el importe
   (`paidWithAmount` ajusta en proporción las partes entre proyectos).
 - **Motivo del cambio**: `updateMovement(..., reason)` lo guarda en `auditLog.reason` (opcional).

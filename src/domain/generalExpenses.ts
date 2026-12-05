@@ -4,6 +4,7 @@
  */
 
 import { todayIso } from './dates'
+import { formatEuros } from './money'
 import { allocateByWeights } from './percent'
 import { parsePercentInputs } from './projects'
 
@@ -72,13 +73,23 @@ export function parseBoxShares(
 export type PaymentPart = { boxId: string; paidBy: null; amountCents: number } | { boxId: null; paidBy: string; amountCents: number }
 
 /**
- * Reparte el pago de un gasto general: lo que pone un socio de su bolsillo (el
- * taller le queda debiendo) y el resto entre las cajas según sus %. Las partes
- * suman siempre el total; las de 0 € no se registran.
+ * Importes sugeridos por caja para pagar `restCents` según las cajas habituales
+ * del gasto (id → bp). Suman exactamente `restCents`.
+ */
+export function suggestBoxAmounts(restCents: number, payBoxes: Record<string, number>): Record<string, number> {
+  if (restCents <= 0 || !Object.values(payBoxes).some((bp) => bp > 0)) return {}
+  return allocateByWeights(restCents, payBoxes)
+}
+
+/**
+ * Arma el pago de un gasto general: lo que pone un socio de su bolsillo (el
+ * taller le queda debiendo) y lo que sale de cada caja (importe por caja). Lo de
+ * las cajas tiene que sumar el total menos lo del socio. Las partes de 0 € no se registran.
  */
 export function splitGeneralExpensePayment(input: {
   totalCents: number
   partner?: { email: string; amountCents: number } | null
+  /** Importe en céntimos que sale de cada caja. */
   boxes: Record<string, number>
 }): PaymentPart[] {
   const { totalCents, partner, boxes } = input
@@ -86,15 +97,18 @@ export function splitGeneralExpensePayment(input: {
   const partnerCents = partner?.amountCents ?? 0
   if (!Number.isInteger(partnerCents) || partnerCents < 0) throw new Error('Lo que pone el socio no puede ser negativo')
   if (partnerCents > totalCents) throw new Error('Lo que pone el socio no puede superar el total')
+  const amounts = Object.entries(boxes)
+  if (amounts.some(([, c]) => !Number.isInteger(c) || c < 0)) throw new Error('Cada caja necesita un importe válido')
   const rest = totalCents - partnerCents
+  const boxTotal = amounts.reduce((s, [, c]) => s + c, 0)
+  if (rest > 0 && boxTotal === 0) throw new Error('Elegí de qué caja sale el resto')
+  if (boxTotal !== rest) {
+    throw new Error(`Las cajas suman ${formatEuros(boxTotal)} y tienen que sumar ${formatEuros(rest)}`)
+  }
   const parts: PaymentPart[] = []
   if (partner && partnerCents > 0) parts.push({ boxId: null, paidBy: partner.email, amountCents: partnerCents })
-  if (rest > 0) {
-    if (!Object.values(boxes).some((bp) => bp > 0)) throw new Error('Elegí de qué caja sale el resto')
-    const byBox = allocateByWeights(rest, boxes)
-    for (const [boxId, amountCents] of Object.entries(byBox)) {
-      if (amountCents > 0) parts.push({ boxId, paidBy: null, amountCents })
-    }
+  for (const [boxId, amountCents] of amounts) {
+    if (amountCents > 0) parts.push({ boxId, paidBy: null, amountCents })
   }
   return parts
 }
