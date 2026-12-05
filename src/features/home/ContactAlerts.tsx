@@ -2,7 +2,7 @@ import { BellRing, Clock } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Card } from '@/components/ui/form'
 import { useClients, useWorkshopSettings } from '@/data/hooks'
-import { contactAlerts } from '@/domain/clients'
+import { contactAlerts, staleSince } from '@/domain/clients'
 import { relativeDays, todayIso } from '@/domain/dates'
 
 export function ContactAlerts() {
@@ -51,7 +51,7 @@ export function ContactAlerts() {
               <li key={c.id}>
                 <Link to={`/clientes/${c.id}`} className="flex justify-between gap-2 rounded px-2 py-1 text-sm hover:bg-muted">
                   <span className="truncate">{c.name}</span>
-                  <span className="shrink-0 text-muted-foreground">{relativeDays(c.lastContactAt!, today)}</span>
+                  <span className="shrink-0 text-muted-foreground">{staleSince(c, today)}</span>
                 </Link>
               </li>
             ))}

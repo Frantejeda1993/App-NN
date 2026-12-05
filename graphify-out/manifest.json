@@ -228,10 +228,10 @@
     "semantic_hash": "a2af2bdc7a51b836e1a42d51fa905abf"
   },
   "src/domain/clients.ts": {
-    "mtime": 1794611652.1664937,
-    "seen": 1796247646.0145316,
-    "ast_hash": "f331ae730df286465efcdb741f3ab5d8",
-    "semantic_hash": "f331ae730df286465efcdb741f3ab5d8"
+    "mtime": 1796510053.4929576,
+    "seen": 1796510099.0772238,
+    "ast_hash": "a5fbf3a8f7e065da061399f3161afaa4",
+    "semantic_hash": ""
   },
   "src/domain/dashboard.test.ts": {
     "mtime": 1796264537.8780782,
@@ -456,10 +456,10 @@
     "semantic_hash": "58a39b93af64908c646eab9105dafb62"
   },
   "src/features/clients/ContactStatusBadge.tsx": {
-    "mtime": 1794077582.3691893,
-    "seen": 1796247646.014619,
-    "ast_hash": "ce2adec71ea4b7513f4b246193d6fb79",
-    "semantic_hash": "ce2adec71ea4b7513f4b246193d6fb79"
+    "mtime": 1796510053.791894,
+    "seen": 1796510099.0773184,
+    "ast_hash": "caf8194cd1f64b045d8ac15b074c1cec",
+    "semantic_hash": ""
   },
   "src/features/clients/clients.test.tsx": {
     "mtime": 1794079173.781942,
@@ -504,10 +504,10 @@
     "semantic_hash": "66c1b6f7291aa2ed8c43f980309dfc95"
   },
   "src/features/home/ContactAlerts.tsx": {
-    "mtime": 1794611652.1759555,
-    "seen": 1796247862.096529,
-    "ast_hash": "06a613a3cc731d222a8932135c4267c4",
-    "semantic_hash": "06a613a3cc731d222a8932135c4267c4"
+    "mtime": 1796510053.6504405,
+    "seen": 1796510099.0773408,
+    "ast_hash": "af24e4ce26cf156ea21e8c9d3fd6ca04",
+    "semantic_hash": ""
   },
   "src/features/home/FixedExpensesDue.tsx": {
     "mtime": 1794087192.6610615,
@@ -516,10 +516,10 @@
     "semantic_hash": "8bfc0d1a07bf7bfe595a673c897ae2b1"
   },
   "src/features/home/home.test.tsx": {
-    "mtime": 1794611652.1769552,
-    "seen": 1796247646.0146468,
-    "ast_hash": "4e4f5d6b2139c8eafb62e9d3827e246b",
-    "semantic_hash": "4e4f5d6b2139c8eafb62e9d3827e246b"
+    "mtime": 1796510027.7842505,
+    "seen": 1796510099.0773447,
+    "ast_hash": "88e45a41cdaa19c8679a368709b150d2",
+    "semantic_hash": ""
   },
   "src/features/projects/ProjectContacts.tsx": {
     "mtime": 1796328905.2220047,
