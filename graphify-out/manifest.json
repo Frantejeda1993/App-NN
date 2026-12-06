@@ -1254,21 +1254,21 @@
     "semantic_hash": ""
   },
   "src/features/home/TaskRow.tsx": {
-    "mtime": 1796594161.6556745,
-    "seen": 1796594497.343713,
-    "ast_hash": "838ce5f0096c2be9a856f3536d29aedf",
+    "mtime": 1796595086.8205533,
+    "seen": 1796595291.3734853,
+    "ast_hash": "d7313f5cf093b84e2d69dbe62a6a7ba2",
     "semantic_hash": ""
   },
   "src/features/home/TasksCard.tsx": {
-    "mtime": 1796594161.6556745,
-    "seen": 1796594497.3437152,
-    "ast_hash": "c470b73e177fa9847d8b4efed14fbfc5",
+    "mtime": 1796595070.7289557,
+    "seen": 1796595291.373492,
+    "ast_hash": "8f99299f3750ebd7df1964f53f1ba29f",
     "semantic_hash": ""
   },
   "src/features/home/tasks.test.tsx": {
-    "mtime": 1796594161.6566744,
-    "seen": 1796594497.3437192,
-    "ast_hash": "d63108dfc8d2bf3ad1146abed06466fb",
+    "mtime": 1796595108.47348,
+    "seen": 1796595291.3735032,
+    "ast_hash": "3a36036384f9da990351aa9f75c85c51",
     "semantic_hash": ""
   },
   "src/features/projects/ProjectSchedule.tsx": {

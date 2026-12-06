@@ -2,6 +2,7 @@ import { CalendarDays, ListTodo, Plus } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Dialog } from '@/components/ui/dialog'
 import { Card, Field, Input } from '@/components/ui/form'
 import { Loading } from '@/components/ui/loading'
 import { useData, useMyEmail } from '@/data/DataProvider'
@@ -20,10 +21,11 @@ function sortPending(a: Task, b: Task): number {
 
 const DONE_SHOWN = 10
 
-/** Inicio: tareas por hacer (alta rápida, marcar hecha, comentarios). */
+/** Inicio: tareas por hacer (marcar hecha, comentarios); el alta va en un diálogo (botón +). */
 export function TasksCard() {
   const tasks = useTasks()
   const [showDone, setShowDone] = useState(false)
+  const [adding, setAdding] = useState(false)
 
   if (!tasks) return <Loading />
   const pending = tasks.filter((t) => !t.done).sort(sortPending)
@@ -38,15 +40,22 @@ export function TasksCard() {
         <h2 className="flex items-center gap-2 font-semibold">
           <ListTodo className="size-4 text-primary" aria-hidden /> Tareas por hacer
         </h2>
-        <Link to="/calendario" className={buttonVariants({ size: 'sm', variant: 'outline' })}>
-          <CalendarDays /> Calendario
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link to="/calendario" className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+            <CalendarDays /> Calendario
+          </Link>
+          <Button size="sm" className="px-2.5" aria-label="Nueva tarea" title="Nueva tarea" onClick={() => setAdding(true)}>
+            <Plus />
+          </Button>
+        </div>
       </div>
-      <NewTaskForm />
+      <Dialog open={adding} onClose={() => setAdding(false)} title="Nueva tarea" className="sm:max-w-lg">
+        <NewTaskForm onDone={() => setAdding(false)} />
+      </Dialog>
       {pending.length === 0 ? (
-        <p className="mt-3 text-sm text-muted-foreground">No hay tareas pendientes.</p>
+        <p className="text-sm text-muted-foreground">No hay tareas pendientes.</p>
       ) : (
-        <ul aria-label="Tareas pendientes" className="mt-3 flex flex-col divide-y divide-border">
+        <ul aria-label="Tareas pendientes" className="flex flex-col divide-y divide-border">
           {pending.map((t) => (
             <TaskRow key={t.id} task={t} />
           ))}
@@ -70,7 +79,7 @@ export function TasksCard() {
   )
 }
 
-function NewTaskForm() {
+function NewTaskForm({ onDone }: { onDone: () => void }) {
   const api = useData()
   const me = useMyEmail()
   const [title, setTitle] = useState('')
@@ -99,6 +108,7 @@ function NewTaskForm() {
       setStartDate('')
       setDays('')
       setErrors({})
+      onDone()
     } catch (err) {
       notifyError(err)
     } finally {
@@ -107,8 +117,8 @@ function NewTaskForm() {
   }
 
   return (
-    <form aria-label="Nueva tarea" onSubmit={submit} noValidate className="grid gap-2 sm:grid-cols-[1fr_auto_6rem_auto] sm:items-end">
-      <Field id="task-title" label="Nueva tarea" error={errors.title}>
+    <form aria-label="Nueva tarea" onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-[1fr_7rem]">
+      <Field id="task-title" label="Qué hay que hacer" error={errors.title} className="sm:col-span-2">
         <Input
           id="task-title"
           value={title}
@@ -123,9 +133,14 @@ function NewTaskForm() {
       <Field id="task-days" label="Días" error={errors.days}>
         <Input id="task-days" type="number" inputMode="numeric" min={1} max={365} value={days} aria-invalid={!!errors.days} onChange={(e) => setDays(e.target.value)} />
       </Field>
-      <Button type="submit">
-        <Plus /> Agregar
-      </Button>
+      <div className="flex justify-end gap-2 sm:col-span-2">
+        <Button variant="outline" onClick={onDone}>
+          Cancelar
+        </Button>
+        <Button type="submit">
+          <Plus /> Agregar
+        </Button>
+      </div>
     </form>
   )
 }

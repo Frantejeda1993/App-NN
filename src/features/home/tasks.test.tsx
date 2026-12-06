@@ -12,12 +12,15 @@ describe('Inicio: tareas por hacer', () => {
   it('agrega una tarea con fecha y valida el título', async () => {
     const api = new FakeDataApi()
     renderApp('/', api)
+    // El alta está detrás del botón + (la tarjeta muestra solo la lista).
+    expect(screen.queryByRole('form', { name: /nueva tarea/i })).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Nueva tarea' }))
     const form = await screen.findByRole('form', { name: /nueva tarea/i })
     await userEvent.click(within(form).getByRole('button', { name: /agregar/i }))
     expect(await within(form).findByText(/obligatorio/i)).toBeInTheDocument()
     expect(api.tasks.size).toBe(0)
 
-    await userEvent.type(within(form).getByLabelText(/nueva tarea/i), 'Pedir placas')
+    await userEvent.type(within(form).getByLabelText(/qué hay que hacer/i), 'Pedir placas')
     await userEvent.type(within(form).getByLabelText(/fecha/i), addDays(today, 1))
     await userEvent.type(within(form).getByLabelText(/días/i), '2')
     await userEvent.click(within(form).getByRole('button', { name: /agregar/i }))
@@ -26,7 +29,17 @@ describe('Inicio: tareas por hacer', () => {
     expect([...api.tasks.values()][0]).toMatchObject({ title: 'Pedir placas', startDate: addDays(today, 1), days: 2, done: false, rev: 0 })
     const list = await screen.findByRole('list', { name: /tareas pendientes/i })
     expect(within(list).getByText(`${formatDateEs(addDays(today, 1))} → ${formatDateEs(addDays(today, 2))}`)).toBeInTheDocument()
-    expect(within(form).getByLabelText(/nueva tarea/i)).toHaveValue('')
+    // Al agregar se cierra el diálogo.
+    expect(screen.queryByRole('dialog', { name: /nueva tarea/i })).not.toBeInTheDocument()
+  })
+
+  it('la lista solo muestra marcar y comentar', async () => {
+    const api = new FakeDataApi()
+    api.seedTask({ title: 'Pedir placas', startDate: today })
+    renderApp('/', api)
+    const list = await screen.findByRole('list', { name: /tareas pendientes/i })
+    expect(within(list).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Comentar'])
+    expect(within(list).getByRole('checkbox', { name: 'Pedir placas' })).toBeInTheDocument()
   })
 
   it('las pendientes con fecha van primero y se marcan hechas (y se desmarcan)', async () => {
@@ -74,7 +87,8 @@ describe('Inicio: tareas por hacer', () => {
     const t = api.seedTask({ title: 'Pedir placas' })
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderApp('/', api)
-    await userEvent.click(await screen.findByRole('button', { name: /eliminar la tarea pedir placas/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /^comentar$/i }))
+    await userEvent.click(screen.getByRole('button', { name: /eliminar la tarea/i }))
     expect(confirm).toHaveBeenCalled()
     await waitFor(() => expect(api.tasks.has(t.id)).toBe(false))
     confirm.mockRestore()
@@ -84,7 +98,8 @@ describe('Inicio: tareas por hacer', () => {
     const api = new FakeDataApi()
     const t = api.seedTask({ title: 'Barnizar' })
     renderApp('/', api)
-    await userEvent.click(await screen.findByRole('button', { name: /^agendar$/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /^comentar$/i }))
+    await userEvent.click(screen.getByRole('button', { name: /^agendar$/i }))
     const dialog = await screen.findByRole('dialog', { name: /fechas de «barnizar»/i })
     await userEvent.type(within(dialog).getByLabelText(/cuántos días dura/i), '2')
     await userEvent.click(within(dialog).getByRole('button', { name: /guardar fechas/i }))

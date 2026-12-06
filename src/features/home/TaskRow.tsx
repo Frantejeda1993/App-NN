@@ -84,19 +84,9 @@ export function TaskRow({ task }: { task: Task }) {
             {task.done && `Hecha${task.doneBy ? ` por ${name(task.doneBy)}` : ''}${task.doneAt ? ` el ${formatDateEs(task.doneAt)}` : ''}`}
           </p>
         </div>
-        <div className="flex items-center gap-1">
-          <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-            <MessageSquare /> {task.comments.length > 0 ? `Comentarios (${task.comments.length})` : 'Comentar'}
-          </Button>
-          {!task.done && (
-            <Button size="sm" variant="ghost" onClick={() => setScheduling(true)}>
-              <CalendarDays /> {task.startDate ? 'Fechas' : 'Agendar'}
-            </Button>
-          )}
-          <Button size="icon" variant="ghost" aria-label={`Eliminar la tarea ${task.title}`} onClick={remove}>
-            <Trash2 />
-          </Button>
-        </div>
+        <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          <MessageSquare /> {task.comments.length > 0 ? `Comentarios (${task.comments.length})` : 'Comentar'}
+        </Button>
       </div>
 
       {open && (
@@ -136,6 +126,17 @@ export function TaskRow({ task }: { task: Task }) {
               Comentar
             </Button>
           </form>
+          {/* Lo menos usado queda acá, para que la lista muestre solo marcar y comentar. */}
+          <div className="flex flex-wrap gap-1 border-t border-border pt-2">
+            {!task.done && (
+              <Button size="sm" variant="ghost" onClick={() => setScheduling(true)}>
+                <CalendarDays /> {task.startDate ? 'Cambiar fechas' : 'Agendar'}
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" className="text-destructive" onClick={remove}>
+              <Trash2 /> Eliminar la tarea
+            </Button>
+          </div>
         </div>
       )}
 
