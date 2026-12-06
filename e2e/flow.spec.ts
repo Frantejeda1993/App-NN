@@ -50,6 +50,11 @@ test('del cliente al cobro: presupuesto aceptado en parte alimenta lo pendiente 
   await page.getByRole('button', { name: /aceptado parcial/i }).click()
   // Pregunta si recalcular los precios de lo aceptado: se mantienen los del presupuesto.
   await page.getByRole('dialog', { name: /recalcular los precios/i }).getByRole('button', { name: /mantener precios/i }).click()
+  // Después, el calendario: se agenda el trabajo (5 días desde hoy, no hay nada más).
+  const calendar = page.getByRole('dialog', { name: /cuándo se hace/i })
+  await calendar.getByLabel(/cuántos días dura/i).fill('5')
+  await expect(calendar.getByRole('status')).toContainText(/libre/i)
+  await calendar.getByRole('button', { name: /guardar fechas/i }).click()
   await expect(page.getByText('Aceptado parcial', { exact: true })).toBeVisible()
   await expect(page.getByText('Total aceptado').locator('xpath=following-sibling::span[1]')).toHaveText(euros('1.000,00'))
 

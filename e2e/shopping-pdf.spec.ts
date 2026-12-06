@@ -15,6 +15,8 @@ async function acceptedQuote(page: Page, projectId: string) {
   await expect(page.getByText('Cambios sin guardar')).toHaveCount(0)
   await page.getByRole('button', { name: /marcar enviado/i }).click()
   await page.getByRole('button', { name: /aceptado \(todo\)/i }).click()
+  // Al aceptar pregunta cuándo se hace: se deja sin fecha.
+  await page.getByRole('dialog', { name: /cuándo se hace/i }).getByRole('button', { name: /sin fecha por ahora/i }).click()
   await expect(page.getByRole('heading', { name: /lista de compras/i })).toBeVisible()
 }
 
