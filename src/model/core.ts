@@ -10,6 +10,7 @@ import {
   textSchema,
   isoDateSchema,
 } from './common'
+import { scheduleDaysSchema } from './tasks'
 
 // ---- members/{email} (solo lectura desde la app; se crean en la consola) ----
 // `admin` entra y trabaja en la app, pero no es socio: no participa de los repartos,
@@ -106,6 +107,10 @@ export const ProjectDataSchema = z.object({
   acceptedQuoteId: nullableId,
   /** Gastos estimados del proyecto (para comparar con los reales). */
   estimatedCostCents: nonNegativeCentsSchema.nullable().default(null),
+  /** Calendario: día en que se empieza a trabajar (null = sin agendar). */
+  scheduleStart: nullableIsoDate,
+  /** Calendario: cuántos días ocupa desde `scheduleStart`. */
+  scheduleDays: scheduleDaysSchema.nullable().default(null),
   /** Contador de escrituras: las reglas exigen +1 (si otro socio guardó antes, se rechaza). */
   rev: revSchema,
 })

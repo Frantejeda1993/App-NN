@@ -62,6 +62,22 @@ describe('Resumen de la billetera', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/suma de todos: 300,00 € = cajas 400,00 € − pendientes 100,00 €/i)
   })
 
+  it('la ganancia estimada muestra también cómo quedaría el balance de cada uno', async () => {
+    const api = seed()
+    const caja = [...api.boxes.values()][0]
+    const client = [...api.clients.values()][0]
+    // En curso: 400 de ganancia estimada → 200 / 200 (sin taller).
+    const banio = api.seedProject({ title: 'Baño', clientId: client.id, status: 'en_proceso', shares: { [NACHO]: 5000, [NAHUEL]: 5000 } })
+    api.seedMovement({ type: 'cobro', amountCents: 40000, date: today, projectId: banio.id, boxId: caja.id })
+    renderApp('/billetera', api)
+    const table = await screen.findByRole('table', { name: /reparto por socio/i })
+    const row = (name: string | RegExp) => within(table).getByRole('rowheader', { name }).closest('tr')!
+    // Nacho: le corresponde 170 + estimado 200 → quedaría 370.
+    expect(row('Nacho')).toHaveTextContent(/170,00 €200,00 €Quedaría: 370,00 €$/)
+    // Nahuel: 20 + 200 → 220.
+    expect(row('Nahuel')).toHaveTextContent(/20,00 €200,00 €Quedaría: 220,00 €$/)
+  })
+
   it('muestra el cobro por proyecto con % cobrado', async () => {
     renderApp('/billetera', seed())
     const table = await screen.findByRole('table', { name: /cobro por proyecto/i })

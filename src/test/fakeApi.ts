@@ -13,6 +13,8 @@ import {
   MaterialDataSchema,
   ServiceRatesSchema,
   TemplateDataSchema,
+  TaskDataSchema,
+  type TaskData,
   type EdgeBandingData,
   type HardwareData,
   type MaterialData,
@@ -43,6 +45,7 @@ import {
   type Client,
   type GeneralExpense,
   type Movement,
+  type Task,
   type Contact,
   type DataApi,
   type DistributionInput,
@@ -400,6 +403,41 @@ export class FakeDataApi implements DataApi {
     const deletedReason = reason.trim().slice(0, 500)
     if (!deletedReason) throw new Error('Escribí el motivo de la baja')
     return this.writeVersion(current, { ...current, deleted: true, deletedReason, version: current.version + 1 }, 'delete', by, deletedReason)
+  }
+
+  // ---- tareas (como las reglas: `rev` +1 y se pueden borrar) ----
+  tasks = new Map<string, Task>()
+
+  seedTask(data: Partial<TaskData> & { title: string }, id = `t${++this.seq}`): Task {
+    const t: Task = { ...TaskDataSchema.parse(data), ...this.stamp('nacho@gmail.com'), id }
+    this.tasks.set(id, t)
+    this.emit()
+    return t
+  }
+
+  watchTasks(cb: (t: Task[]) => void) {
+    return this.watch(() => cb([...this.tasks.values()].sort(byCreatedDesc)))
+  }
+
+  createTask(input: unknown, by: string) {
+    const id = `t${++this.seq}`
+    const data = TaskDataSchema.parse(input)
+    if (data.rev !== 0) return this.denied(id, 'rev inicial distinto de 0')
+    this.tasks.set(id, { ...data, ...this.stamp(by), id })
+    return this.done(id)
+  }
+
+  updateTask(id: string, next: TaskData, by: string) {
+    const prev = this.tasks.get(id)
+    const data = TaskDataSchema.parse(next)
+    if (!prev || prev.rev !== data.rev) return this.denied(id)
+    this.tasks.set(id, { ...data, rev: data.rev + 1, ...this.stamp(by, prev), id })
+    return this.done(id)
+  }
+
+  deleteTask(id: string) {
+    this.tasks.delete(id)
+    return this.done(id)
   }
 
   // ---- catálogo y plantillas ----

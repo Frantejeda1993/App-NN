@@ -21,6 +21,7 @@ import {
   newVersionInput,
   nextStatuses,
 } from '@/domain/quoteLifecycle'
+import { ScheduleDialog, type Schedule } from '@/features/calendar/ScheduleDialog'
 import { Furniture3DView } from '@/features/furniture/Furniture3DView'
 import type { CatalogRefs } from '@/features/furniture/FurnitureItemEditor'
 import { notifyError, notifyWrite } from '@/lib/notify'
@@ -158,13 +159,20 @@ function Editor({
     [askRecalc, draft, maps, rates],
   )
 
-  const changeStatus = (to: QuoteStatus, recalcAccepted?: boolean) => {
+  // Al aceptar (y si tiene proyecto) se abre el calendario para agendar el trabajo.
+  const [askSchedule, setAskSchedule] = useState<{ to: QuoteStatus; recalcAccepted?: boolean } | null>(null)
+
+  /** `schedule`: undefined = todavía no se preguntó; null = sin fecha por ahora. */
+  const changeStatus = (to: QuoteStatus, recalcAccepted?: boolean, schedule?: Schedule | null) => {
     if (itemEdit) return notifyError(new Error('Terminá de editar el mueble antes de cambiar el estado.'))
     const someLeftOut = draft.items.some((i) => !i.accepted)
     if (to === 'aceptado_parcial' && recalcAccepted === undefined && someLeftOut) return setAskRecalc(true)
+    const accepting = (to === 'aceptado' || to === 'aceptado_parcial') && !isAcceptedStatus(draft.status)
+    if (accepting && project && schedule === undefined) return setAskSchedule({ to, recalcAccepted })
     try {
       const base = recalcAccepted === undefined ? draft : { ...draft, recalcAccepted }
-      write(applyStatus(base, to, today), `Estado: ${STATUS_LABELS[to]}`)
+      const dates = schedule ? { scheduleStart: schedule.start, scheduleDays: schedule.days } : undefined
+      write(applyStatus(base, to, today), `Estado: ${STATUS_LABELS[to]}${dates ? ' · agendado' : ''}`, dates)
     } catch (e) {
       notifyError(e)
     }
@@ -531,6 +539,27 @@ function Editor({
                 <p className="text-xs text-muted-foreground">Lo podés cambiar después desde el resumen.</p>
               </div>
             </Dialog>
+
+            {project && (
+              <ScheduleDialog
+                open={askSchedule !== null}
+                title={`¿Cuándo se hace «${project.title}»?`}
+                intro="Elegí el día de inicio y cuántos días lleva. Abajo ves lo que ya está ocupado por otros proyectos y tareas."
+                initial={{ start: project.scheduleStart ?? undefined, days: project.scheduleDays ?? undefined }}
+                excludeId={project.id}
+                onCancel={() => setAskSchedule(null)}
+                onSkip={() => {
+                  const pending = askSchedule
+                  setAskSchedule(null)
+                  if (pending) changeStatus(pending.to, pending.recalcAccepted, null)
+                }}
+                onConfirm={(s) => {
+                  const pending = askSchedule
+                  setAskSchedule(null)
+                  if (pending) changeStatus(pending.to, pending.recalcAccepted, s)
+                }}
+              />
+            )}
 
             <Dialog open={view3d !== null} onClose={() => setView3d(null)} title={view3d ? `Vista 3D: ${view3d.title}` : ''}>
               {view3d && <Furniture3DView className="h-[70dvh]" items={view3d.items} materialName={materialName} />}

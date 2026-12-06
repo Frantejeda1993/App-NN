@@ -4,6 +4,7 @@ export * from './wallet'
 export * from './catalog'
 export * from './quotes'
 export * from './audit'
+export * from './tasks'
 
 /** Nombres de colecciones (deben coincidir con firestore.rules). */
 export const COLLECTIONS = {
@@ -22,6 +23,7 @@ export const COLLECTIONS = {
   quotes: 'quotes',
   auditLog: 'auditLog',
   userPrefs: 'userPrefs',
+  tasks: 'tasks',
 } as const
 
 /** Documentos de settings/. */

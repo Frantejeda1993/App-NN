@@ -99,7 +99,8 @@ tocaste `firestore.rules`, también `npm run test:rules` (o el CI, que corre con
   proyectos − gastos generales + aportes − retiros + deuda del taller + reparto. La ganancia de un
   proyecto **en curso** (pendiente, en proceso, entregado) no se reparte: va a `estimated`
   («Ganancia estimada (en curso)», con la participación vigente) y pasa a `projects` al cerrarlo
-  (`isProjectClosed`); en un proyecto cerrado la participación ya no se edita. Control: la suma de
+  (`isProjectClosed`); en un proyecto cerrado la participación ya no se edita. En la tabla, la columna de lo
+  estimado muestra además «Quedaría» = le corresponde + estimado. Control: la suma de
   todos + lo estimado = cajas − gastos pendientes. Saldos iniciales en `settings/opening`.
 - **Aceptación parcial**: al pasar a `aceptado_parcial` se pregunta si recalcular; `recalcAccepted`
   (del presupuesto) hace que `computeQuote` calcule lo aceptado solo con esos muebles
@@ -119,6 +120,15 @@ tocaste `firestore.rules`, también `npm run test:rules` (o el CI, que corre con
   `MANUAL_PURCHASE_KEY`). Registrarlas (`purchaseExpenses` → `createPurchaseExpense`) crea un gasto
   de proyecto pendiente de pago por proveedor y marca las líneas en `purchased`, en un solo lote con
   el `rev` del presupuesto. Se ofrece al registrar un cobro y desde la ficha del proyecto.
+- **Tareas** (`tasks`, `TaskDataSchema`): se cargan y marcan en Inicio (`features/home/TasksCard`), con
+  comentarios dentro del documento (lista, tope 200) y `rev` como presupuestos y proyectos; se pueden borrar.
+  Fecha opcional (`startDate` + `days`).
+- **Calendario** (`src/domain/calendar.ts`, ruta `/calendario`, enlazada desde Inicio): proyectos con
+  `scheduleStart` + `scheduleDays` (no cancelados ni archivados) y tareas con fecha; días corridos. Lo hecho
+  (tarea hecha, proyecto cerrado) se muestra tachado y no cuenta para superposiciones. Al aceptar un
+  presupuesto con proyecto se abre `ScheduleDialog`: avisa con qué se superpone y cuántos días, propone el
+  primer día libre (`suggestStart`) y deja guardar igual o seguir sin fecha; las fechas van en el mismo lote
+  que el presupuesto (`save(next, msg, projectExtra)` en `useQuoteSession`).
 - **Campo nuevo en un documento** ⇒ actualizar esquema zod, `firestore.rules` (listas `hasOnly`),
   `FakeDataApi`, tests de reglas, y **publicar las reglas antes de desplegar la app**
   (`npx firebase deploy --only firestore:rules`): el CI prueba las reglas pero no las publica.

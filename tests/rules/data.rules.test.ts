@@ -41,6 +41,7 @@ import {
   MovementDataSchema,
   ProjectDataSchema,
   QuoteDataSchema,
+  TaskDataSchema,
   TemplateDataSchema,
 } from '@/model'
 
@@ -104,6 +105,7 @@ describe('matriz de acceso por colección', () => {
     'settings/workshop',
     'quotes/q1',
     'templates/t1',
+    'tasks/t1',
     'catalogMaterials/x1',
     'catalogEdgeBanding/x1',
     'catalogHardware/x1',
@@ -307,6 +309,17 @@ describe('proyectos', () => {
     expect(saved).toMatchObject({ status: 'en_proceso', shares: { [NACHO]: 5000, [NAHUEL]: 5000, taller: 0 }, createdBy: NACHO })
   })
 
+  it('se agendan en el calendario con fecha de inicio y días válidos', async () => {
+    const db = dbAs(NACHO)
+    const base = { title: 'Cocina', clientId: 'c1', shares: { [NACHO]: 10000 } }
+    const p = createDocument(db, 'projects', ProjectDataSchema, base, NACHO)
+    await assertSucceeds(p.committed)
+    const next = ProjectDataSchema.parse({ ...base, scheduleStart: '2026-12-14', scheduleDays: 10 })
+    await assertSucceeds(updateWithRev(db, NACHO, [{ collectionPath: 'projects', id: p.id, schema: ProjectDataSchema, next }]).committed)
+    const bad = { ...next, rev: 1, scheduleDays: 0 }
+    await assertFails(updateDoc(doc(db, 'projects', p.id), { ...bad, rev: 2, updatedBy: NACHO, updatedAt: serverTimestamp() }))
+  })
+
   it('el reparto por defecto se guarda en settings/workshop', async () => {
     const db = dbAs(NACHO)
     await assertSucceeds(
@@ -320,6 +333,33 @@ describe('proyectos', () => {
     const huge = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`s${i}@x.com`, 0]))
     await assertFails(setDoc(doc(db, 'settings/workshop'), { name: 'T', defaultShares: huge, ...stamp(NACHO) }))
     await assertFails(setDoc(doc(db, 'settings/workshop'), { name: 'T', defaultShares: 'basura', ...stamp(NACHO) }))
+  })
+})
+
+describe('tareas', () => {
+  it('se crean, se marcan hechas con rev y se borran', async () => {
+    const db = dbAs(NACHO)
+    const t = createDocument(db, 'tasks', TaskDataSchema, { title: 'Pedir placas', startDate: '2026-12-10', days: 2 }, NACHO)
+    await assertSucceeds(t.committed)
+    const base = TaskDataSchema.parse({ title: 'Pedir placas', startDate: '2026-12-10', days: 2 })
+    const done = { ...base, done: true, doneAt: '2026-12-11', doneBy: NAHUEL }
+    await assertSucceeds(updateWithRev(dbAs(NAHUEL), NAHUEL, [{ collectionPath: 'tasks', id: t.id, schema: TaskDataSchema, next: done }]).committed)
+    // Otro guardado sobre la misma versión (rev 0) se rechaza.
+    const comment = { id: 'k1', by: NACHO, at: '2026-12-11T10:00:00.000Z', text: 'Ya están' }
+    await assertFails(
+      updateWithRev(db, NACHO, [{ collectionPath: 'tasks', id: t.id, schema: TaskDataSchema, next: { ...base, comments: [comment] } }]).committed,
+    )
+    await assertSucceeds(deleteDoc(doc(dbAs(NAHUEL), 'tasks', t.id)))
+  })
+
+  it('rechaza días fuera de rango, fechas inválidas y rev inicial distinto de 0', async () => {
+    const db = dbAs(NACHO)
+    const ok = { title: 'x', notes: '', done: false, doneAt: null, doneBy: null, startDate: null, days: null, comments: [], rev: 0, ...stamp(NACHO) }
+    await assertSucceeds(setDoc(doc(db, 'tasks/a'), ok))
+    await assertFails(setDoc(doc(db, 'tasks/b'), { ...ok, days: 0 }))
+    await assertFails(setDoc(doc(db, 'tasks/c'), { ...ok, startDate: '10/12/2026' }))
+    await assertFails(setDoc(doc(db, 'tasks/d'), { ...ok, rev: 3 }))
+    await assertFails(setDoc(doc(db, 'tasks/e'), { ...ok, comments: 'basura' }))
   })
 })
 

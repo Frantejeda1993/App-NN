@@ -132,7 +132,10 @@ service cloud.firestore {
       return nonEmptyString(d.title, 200)
         && nonEmptyString(d.clientId, 128)
         && d.status in ['pendiente', 'en_proceso', 'entregado', 'finalizado', 'cobrado', 'cancelado', 'archivado']
-        && validShares(d.shares);
+        && validShares(d.shares)
+        // Calendario (opcional): fecha de inicio y días que ocupa.
+        && (!('scheduleStart' in d) || d.scheduleStart == null || isIsoDate(d.scheduleStart))
+        && (!('scheduleDays' in d) || d.scheduleDays == null || validDays(d.scheduleDays));
     }
 
     match /projects/{projectId} {
@@ -303,6 +306,29 @@ service cloud.firestore {
           == request.resource.data.version
         && logMatchesMovement(request.resource.data);
       allow update, delete: if false;
+    }
+
+    // ---- Tareas por hacer ---------------------------------------------------------
+    // Días que ocupa algo en el calendario.
+    function validDays(v) { return v is int && v >= 1 && v <= 365; }
+
+    function validTask() {
+      let d = request.resource.data;
+      return nonEmptyString(d.title, 200)
+        && d.done is bool
+        && (d.doneAt == null || isIsoDate(d.doneAt))
+        && (d.startDate == null || isIsoDate(d.startDate))
+        && (d.days == null || validDays(d.days))
+        // Los comentarios los valida el esquema zod; acá solo el tope.
+        && d.comments is list && d.comments.size() <= 200;
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isMember();
+      allow create: if canCreate() && validTask() && revCreateOk();
+      // `rev` evita pisar el cambio (o el comentario) de otro socio.
+      allow update: if canUpdate() && validTask() && revUpdateOk();
+      allow delete: if isMember();
     }
 
     // ---- Catálogos y plantillas -------------------------------------------------

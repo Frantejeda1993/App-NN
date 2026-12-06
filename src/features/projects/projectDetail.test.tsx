@@ -97,3 +97,23 @@ describe('participación y ganancia estimada', () => {
     expect(screen.getByText(/la participación quedó fija/i)).toBeInTheDocument()
   })
 })
+
+describe('ficha del proyecto: calendario', () => {
+  it('se agenda, se cambian las fechas y se quitan', async () => {
+    const { api, p } = seed()
+    renderApp(`/proyectos/${p.id}`, api)
+    expect(await screen.findByText(/sin fechas en el calendario/i)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /^agendar$/i }))
+    await userEvent.clear(screen.getByLabelText(/día de inicio/i))
+    await userEvent.type(screen.getByLabelText(/día de inicio/i), '2027-01-11')
+    await userEvent.type(screen.getByLabelText(/cuántos días dura/i), '4')
+    await userEvent.click(screen.getByRole('button', { name: /guardar fechas/i }))
+    await waitFor(() => expect(api.projects.get(p.id)).toMatchObject({ scheduleStart: '2027-01-11', scheduleDays: 4 }))
+    expect(await screen.findByText(/calendario: del/i)).toHaveTextContent('Calendario: del 11/01/2027 al 14/01/2027 (4 días)')
+
+    await userEvent.click(screen.getByRole('button', { name: /cambiar fechas/i }))
+    await userEvent.click(screen.getByRole('button', { name: /sin fecha por ahora/i }))
+    await waitFor(() => expect(api.projects.get(p.id)).toMatchObject({ scheduleStart: null, scheduleDays: null }))
+  })
+})

@@ -55,7 +55,7 @@ describe('reparto del fondo común del taller', () => {
     expect(kpi(/dinero en cajas/i)).toHaveTextContent('900,00 €')
     expect(kpi(/^fondo común del taller$/i)).toHaveTextContent('300,00 €')
     // Le corresponde 300 €; la última columna es la ganancia estimada (en curso).
-    expect(row(/nacho/i)).toHaveTextContent(/300,00 €0,00 €$/)
+    expect(row(/nacho/i)).toHaveTextContent(/300,00 €0,00 €Quedaría: 300,00 €$/)
     expect(screen.getByRole('status')).not.toHaveTextContent(/no cuadra/i)
   })
 
@@ -100,7 +100,7 @@ describe('configuración inicial de la billetera', () => {
     await userEvent.click(screen.getByRole('tab', { name: /resumen/i }))
     expect(kpi(/dinero en cajas/i)).toHaveTextContent('1400,00 €')
     // Le corresponde 300 €; la última columna es la ganancia estimada (en curso).
-    expect(row(/nacho/i)).toHaveTextContent(/300,00 €0,00 €$/)
+    expect(row(/nacho/i)).toHaveTextContent(/300,00 €0,00 €Quedaría: 300,00 €$/)
     expect(screen.getByRole('status')).not.toHaveTextContent(/no cuadra/i)
   })
 

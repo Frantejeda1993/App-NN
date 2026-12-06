@@ -11,7 +11,7 @@ import { computeQuote, type RatesLike } from '@/domain/quote'
 import { fallbackAcceptedQuote, projectPatchForQuote } from '@/domain/quoteLifecycle'
 import type { ShoppingCatalog } from '@/domain/shopping'
 import { notifyError, notifyWrite } from '@/lib/notify'
-import { ProjectDataSchema, QuoteDataSchema, type QuoteData } from '@/model'
+import { ProjectDataSchema, QuoteDataSchema, type ProjectData, type QuoteData } from '@/model'
 import {
   CONFLICT_MESSAGE,
   afterSave,
@@ -54,23 +54,29 @@ export function useQuoteSession({
   const { draft, dirty } = session
   const conflict = hasConflict(session, quote)
 
-  /** El proyecto a actualizar junto con el presupuesto (mismo lote), si hace falta. */
-  const projectUpdate = (next: QuoteData) => {
+  /**
+   * El proyecto a actualizar junto con el presupuesto (mismo lote), si hace falta.
+   * `extra`: otros cambios del proyecto (p. ej. las fechas del calendario al aceptar).
+   */
+  const projectUpdate = (next: QuoteData, extra?: Partial<ProjectData>) => {
     const p = next.projectId ? projects.find((x) => x.id === next.projectId) : undefined
     if (!p) return undefined
-    const patch = projectPatchForQuote(
-      p,
-      { id: quote.id, ...next },
-      { previousStatus: draft.status, fallbackAcceptedId: fallbackAcceptedQuote(quotes, p.id, quote.id) },
-    )
-    return patch ? { id: p.id, next: ProjectDataSchema.parse({ ...p, ...patch }) } : undefined
+    const patch = {
+      ...projectPatchForQuote(
+        p,
+        { id: quote.id, ...next },
+        { previousStatus: draft.status, fallbackAcceptedId: fallbackAcceptedQuote(quotes, p.id, quote.id) },
+      ),
+      ...extra,
+    }
+    return Object.keys(patch).length > 0 ? { id: p.id, next: ProjectDataSchema.parse({ ...p, ...patch }) } : undefined
   }
 
   /**
    * Valida y guarda con totales; el proyecto (si cambia) va en el mismo lote.
    * `message` null = guardado silencioso (solo avisa si falla).
    */
-  const save = (next: QuoteData, message: string | null) => {
+  const save = (next: QuoteData, message: string | null, projectExtra?: Partial<ProjectData>) => {
     if (conflict) {
       notifyError(new Error(CONFLICT_MESSAGE))
       return false
@@ -91,7 +97,7 @@ export function useQuoteSession({
       return false
     }
     try {
-      const project = projectUpdate(parsed.data)
+      const project = projectUpdate(parsed.data, projectExtra)
       const res = api.updateQuote(quote.id, parsed.data, me, project)
       if (message) notifyWrite(res, project ? `${message} · proyecto actualizado` : message)
       else res.committed.catch(notifyError)

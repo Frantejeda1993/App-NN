@@ -29,6 +29,8 @@ import type {
   Stored,
   WorkshopSettings,
   UserPrefs,
+  TaskData,
+  TaskDataSchema,
 } from '@/model'
 import type { WriteResult } from './repo'
 
@@ -40,6 +42,7 @@ export type Project = Stored<ProjectData>
 export type Box = Stored<BoxData>
 export type GeneralExpense = Stored<GeneralExpenseData>
 export type Quote = Stored<QuoteData>
+export type Task = Stored<TaskData>
 export type Movement = Stored<MovementData> & MovementControl
 
 /** Una versión de un movimiento en el historial (auditLog). */
@@ -180,6 +183,13 @@ export interface DataApi {
   updateHardware(id: string, next: HardwareData, by: string): WriteResult
   watchServiceRates(cb: (state: ServiceRatesState) => void): Unsubscribe
   saveServiceRates(next: ServiceRates, by: string): WriteResult
+
+  // ---- tareas por hacer ----
+  watchTasks(cb: (tasks: Task[]) => void): Unsubscribe
+  createTask(input: z.input<typeof TaskDataSchema>, by: string): WriteResult
+  /** `next` es la tarea completa; `next.rev` = versión que se estaba viendo (si otro socio guardó antes, se rechaza). */
+  updateTask(id: string, next: TaskData, by: string): WriteResult
+  deleteTask(id: string): WriteResult
 
   // ---- plantillas de mueble ----
   watchTemplates(cb: (items: Template[]) => void): Unsubscribe

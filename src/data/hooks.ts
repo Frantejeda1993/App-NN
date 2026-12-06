@@ -14,6 +14,7 @@ import type {
   Quote,
   ServiceRatesState,
   SettingsState,
+  Task,
   Template,
 } from './api'
 import { useMemo } from 'react'
@@ -126,6 +127,11 @@ export function useMovementHistory(id: string): AuditEntry[] | undefined {
 export function useWorkshopSettings(): SettingsState | undefined {
   const api = useData()
   return useLive<SettingsState>((cb) => api.watchWorkshopSettings(cb), [])
+}
+
+export function useTasks(): Task[] | undefined {
+  const api = useData()
+  return useLive<Task[]>((cb) => api.watchTasks(cb), [])
 }
 
 /** Configuración inicial de la billetera (saldos de arranque). */

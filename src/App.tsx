@@ -2,6 +2,7 @@ import { Loader2 } from 'lucide-react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
 import { AppShell } from '@/components/layout/AppShell'
+import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { CatalogPage } from '@/features/catalog/CatalogPage'
 import { TemplateEditorPage } from '@/features/catalog/TemplateEditorPage'
 import { ClientDetailPage } from '@/features/clients/ClientDetailPage'
@@ -40,6 +41,7 @@ export function AppRoutes() {
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<HomePage />} />
+        <Route path="calendario" element={<CalendarPage />} />
         <Route path="clientes" element={<ClientsListPage />} />
         <Route path="clientes/nuevo" element={<ClientNewPage />} />
         <Route path="clientes/:id" element={<ClientDetailPage />} />

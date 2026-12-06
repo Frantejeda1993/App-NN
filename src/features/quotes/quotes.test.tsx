@@ -119,8 +119,12 @@ describe('presupuestos', () => {
     // Pregunta si recalcular los precios de lo aceptado.
     expect(await screen.findByRole('dialog', { name: /recalcular los precios/i })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /mantener precios/i }))
+    // Después pregunta cuándo se hace (calendario): se puede dejar sin fecha.
+    expect(await screen.findByRole('dialog', { name: /cuándo se hace/i })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /sin fecha por ahora/i }))
 
     await waitFor(() => expect(api.quotes.get(q.id)!.status).toBe('aceptado_parcial'))
+    expect(api.projects.get(project.id)!.scheduleStart).toBeNull()
     const saved = api.quotes.get(q.id)!
     expect(saved.recalcAccepted).toBe(false)
     expect(saved.totals).toMatchObject({

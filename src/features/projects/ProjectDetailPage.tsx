@@ -19,6 +19,7 @@ import { PROJECT_STATUSES, ProjectDataSchema, type ProjectData, type ProjectStat
 import { useProject } from '@/data/hooks'
 import { ProjectContacts } from './ProjectContacts'
 import { ProjectForm } from './ProjectForm'
+import { ProjectSchedule } from './ProjectSchedule'
 import { STATUS_LABELS, STATUS_TONES, WORKSHOP_LABEL } from './labels'
 import { Loading } from '@/components/ui/loading'
 
@@ -90,6 +91,9 @@ export function ProjectDetailPage() {
             )}
             <Badge tone={STATUS_TONES[project.status]}>{STATUS_LABELS[project.status]}</Badge>
             {overdue && <Badge tone="danger">Entrega vencida</Badge>}
+          </div>
+          <div className="mt-2">
+            <ProjectSchedule project={project} disabled={editing} onSave={save} />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">

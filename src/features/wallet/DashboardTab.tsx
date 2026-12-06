@@ -70,6 +70,7 @@ export function DashboardTab() {
           Saldo inicial + ganancia de proyectos finalizados (cobros − gastos, incluidos los pendientes) según la participación
           − gastos generales según su reparto + aportes − retiros + lo que el taller le debe + lo repartido del fondo del
           taller. La ganancia de los proyectos en curso se muestra aparte, como estimada: se reparte al marcarlos finalizados.
+          «Quedaría» es lo que le corresponde sumándole esa ganancia estimada.
         </p>
         <div className="overflow-x-auto">
           <table aria-label="Reparto por socio" className="w-full min-w-[840px] text-sm">
@@ -99,8 +100,14 @@ export function DashboardTab() {
                   <Cell v={a.debt} />
                   <Cell v={a.reparto} />
                   <td className={cn('px-2 text-right font-semibold', a.total < 0 && 'text-destructive')}>{money(a.total || 0)}</td>
-                  <td className={cn('pl-2 text-right text-muted-foreground', a.estimated < 0 && 'text-destructive')}>
-                    {money(a.estimated || 0)}
+                  <td className="whitespace-nowrap pl-2 text-right">
+                    <span className={cn('block text-muted-foreground', a.estimated < 0 && 'text-destructive')}>
+                      {money(a.estimated || 0)}
+                    </span>
+                    <span className={cn('block text-xs', a.total + a.estimated < 0 && 'text-destructive')}>
+                      <span className="text-muted-foreground">Quedaría: </span>
+                      <span className="font-medium">{money(a.total + a.estimated || 0)}</span>
+                    </span>
                   </td>
                 </tr>
               ))}
@@ -152,7 +159,7 @@ export function DashboardTab() {
                     <td className="px-2 text-right">{r.budgetCents > 0 ? money(r.budgetCents) : '—'}</td>
                     <td className="px-2 text-right">{money(r.collectedCents)}</td>
                     <td className="px-2 text-right">{r.budgetCents > 0 ? money(r.pendingCents) : '—'}</td>
-                    <td className="pl-2 text-right">{r.budgetCents > 0 ? `${r.percent.toLocaleString('es-ES')} %` : '—'}</td>
+                    <td className="whitespace-nowrap pl-2 text-right">{r.budgetCents > 0 ? `${r.percent.toLocaleString('es-ES')} %` : '—'}</td>
                   </tr>
                 ))}
               </tbody>

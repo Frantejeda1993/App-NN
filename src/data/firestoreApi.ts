@@ -22,6 +22,7 @@ import {
   MaterialDataSchema,
   ServiceRatesSchema,
   TemplateDataSchema,
+  TaskDataSchema,
   GeneralExpenseDataSchema,
   MemberDataSchema,
   MovementBaseSchema,
@@ -350,6 +351,27 @@ export function createFirestoreDataApi(db: Firestore): DataApi {
     watchHardware: (cb) => watchList(db, COLLECTIONS.hardware, HardwareDataSchema, { what: 'herrajes', items: 'herraje(s)' }, cb),
     createHardware: (input, by) => createDocument(db, COLLECTIONS.hardware, HardwareDataSchema, input, by),
     updateHardware: (id, next, by) => updateDocument(db, COLLECTIONS.hardware, id, HardwareDataSchema, next, by),
+    watchTasks(cb) {
+      return onSnapshot(
+        collection(db, COLLECTIONS.tasks),
+        (snap) => {
+          const list = snap.docs.map((d) => toStored(TaskDataSchema, d)).filter((t) => t !== null)
+          warnUnreadable(snap.size, list.length, 'tarea(s)', '')
+          cb(list.sort(byCreatedDesc))
+        },
+        onError('tareas'),
+      )
+    },
+    createTask: (input, by) => createDocument(db, COLLECTIONS.tasks, TaskDataSchema, input, by),
+    updateTask(id, next, by) {
+      return updateWithRev(db, by, [{ collectionPath: COLLECTIONS.tasks, id, schema: TaskDataSchema, next }])
+    },
+    deleteTask(id) {
+      const committed = deleteDoc(doc(db, COLLECTIONS.tasks, id))
+      committed.catch(() => {})
+      return { id, committed }
+    },
+
     watchTemplates: (cb) => watchList(db, COLLECTIONS.templates, TemplateDataSchema, { what: 'plantillas', items: 'plantilla(s)' }, cb),
     createTemplate: (input, by) => createDocument(db, COLLECTIONS.templates, TemplateDataSchema, input, by),
     updateTemplate: (id, next, by) => updateDocument(db, COLLECTIONS.templates, id, TemplateDataSchema, next, by),
