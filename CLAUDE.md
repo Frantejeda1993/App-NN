@@ -121,8 +121,9 @@ tocaste `firestore.rules`, también `npm run test:rules` (o el CI, que corre con
   de proyecto pendiente de pago por proveedor y marca las líneas en `purchased`, en un solo lote con
   el `rev` del presupuesto. Se ofrece al registrar un cobro y desde la ficha del proyecto.
 - **Tareas** (`tasks`, `TaskDataSchema`): se cargan y marcan en Inicio (`features/home/TasksCard`), con
-  comentarios dentro del documento (lista, tope 200) y `rev` como presupuestos y proyectos; se pueden borrar.
-  Fecha opcional (`startDate` + `days`).
+  comentarios dentro del documento (lista, tope 200) y `rev` como presupuestos y proyectos; se editan
+  (`TaskForm`, mismo formulario que el alta) y se borran desde la fila. Fecha opcional (`startDate` + `days`)
+  y hora opcional `startTime` ("HH:MM", solo con fecha; en el calendario va delante del título).
 - **Calendario** (`src/domain/calendar.ts`, ruta `/calendario`, enlazada desde Inicio): proyectos con
   `scheduleStart` + `scheduleDays` (no cancelados ni archivados) y tareas con fecha; días corridos. Lo hecho
   (tarea hecha, proyecto cerrado) se muestra tachado y no cuenta para superposiciones. Al aceptar un

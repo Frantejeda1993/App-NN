@@ -318,6 +318,9 @@ service cloud.firestore {
         && d.done is bool
         && (d.doneAt == null || isIsoDate(d.doneAt))
         && (d.startDate == null || isIsoDate(d.startDate))
+        // Hora opcional "HH:MM" (las tareas viejas no tienen el campo).
+        && (d.get('startTime', null) == null
+          || (d.startTime is string && d.startTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')))
         && (d.days == null || validDays(d.days))
         // Los comentarios los valida el esquema zod; acá solo el tope.
         && d.comments is list && d.comments.size() <= 200;

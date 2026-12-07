@@ -1,6 +1,7 @@
-import { CalendarDays, MessageSquare, Trash2 } from 'lucide-react'
+import { CalendarDays, MessageSquare, Pencil, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
+import { Dialog } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/form'
 import { useData, useMyEmail } from '@/data/DataProvider'
 import { useAllMembers } from '@/data/hooks'
@@ -12,8 +13,9 @@ import { ScheduleDialog } from '@/features/calendar/ScheduleDialog'
 import { notifyError, notifyWrite } from '@/lib/notify'
 import { TaskCommentSchema, TaskDataSchema, type TaskData } from '@/model'
 import { cn } from '@/lib/utils'
+import { TaskForm } from './TaskForm'
 
-/** Una tarea: marcar hecha, fechas, comentarios y borrar. */
+/** Una tarea: marcar hecha, editar, borrar, fechas y comentarios. */
 export function TaskRow({ task }: { task: Task }) {
   const api = useData()
   const me = useMyEmail()
@@ -22,6 +24,7 @@ export function TaskRow({ task }: { task: Task }) {
   const [comment, setComment] = useState('')
   const [commentError, setCommentError] = useState<string | null>(null)
   const [scheduling, setScheduling] = useState(false)
+  const [editing, setEditing] = useState(false)
   const name = (email: string | null) => (email ? (members?.find((m) => m.email === email)?.name ?? email) : '')
   const checkboxId = `task-${task.id}`
 
@@ -58,11 +61,12 @@ export function TaskRow({ task }: { task: Task }) {
     notifyWrite(api.deleteTask(task.id), 'Tarea eliminada')
   }
 
-  const when = task.startDate
+  const range = task.startDate
     ? task.days && task.days > 1
       ? `${formatDateEs(task.startDate)} → ${formatDateEs(periodEnd(task.startDate, task.days))}`
       : formatDateEs(task.startDate)
     : null
+  const when = range && task.startTime ? `${range} · ${task.startTime} h` : range
 
   return (
     <li className="py-2">
@@ -87,6 +91,14 @@ export function TaskRow({ task }: { task: Task }) {
         <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           <MessageSquare /> {task.comments.length > 0 ? `Comentarios (${task.comments.length})` : 'Comentar'}
         </Button>
+        <div className="flex">
+          <Button size="sm" variant="ghost" className="px-2" aria-label={`Editar ${task.title}`} title="Editar" onClick={() => setEditing(true)}>
+            <Pencil />
+          </Button>
+          <Button size="sm" variant="ghost" className="px-2 text-destructive" aria-label={`Eliminar ${task.title}`} title="Eliminar" onClick={remove}>
+            <Trash2 />
+          </Button>
+        </div>
       </div>
 
       {open && (
@@ -126,19 +138,32 @@ export function TaskRow({ task }: { task: Task }) {
               Comentar
             </Button>
           </form>
-          {/* Lo menos usado queda acá, para que la lista muestre solo marcar y comentar. */}
-          <div className="flex flex-wrap gap-1 border-t border-border pt-2">
-            {!task.done && (
+          {/* Agendar viendo el calendario (lo ocupado y lo libre) queda acá. */}
+          {!task.done && (
+            <div className="flex flex-wrap gap-1 border-t border-border pt-2">
               <Button size="sm" variant="ghost" onClick={() => setScheduling(true)}>
                 <CalendarDays /> {task.startDate ? 'Cambiar fechas' : 'Agendar'}
               </Button>
-            )}
-            <Button size="sm" variant="ghost" className="text-destructive" onClick={remove}>
-              <Trash2 /> Eliminar la tarea
-            </Button>
-          </div>
+            </div>
+          )}
         </div>
       )}
+
+      <Dialog open={editing} onClose={() => setEditing(false)} title="Editar tarea" className="sm:max-w-lg">
+        {editing && (
+          <TaskForm
+            label={`Editar ${task.title}`}
+            submitLabel="Guardar"
+            initial={task}
+            onCancel={() => setEditing(false)}
+            onSubmit={(fields) => {
+              const ok = save(fields, 'Tarea guardada')
+              if (ok) setEditing(false)
+              return ok
+            }}
+          />
+        )}
+      </Dialog>
 
       <ScheduleDialog
         open={scheduling}
@@ -148,7 +173,7 @@ export function TaskRow({ task }: { task: Task }) {
         onCancel={() => setScheduling(false)}
         onSkip={() => {
           setScheduling(false)
-          if (task.startDate) save({ startDate: null, days: null }, 'Tarea sin fecha')
+          if (task.startDate) save({ startDate: null, startTime: null, days: null }, 'Tarea sin fecha')
         }}
         onConfirm={({ start, days }) => {
           setScheduling(false)

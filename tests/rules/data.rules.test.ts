@@ -360,6 +360,12 @@ describe('tareas', () => {
     await assertFails(setDoc(doc(db, 'tasks/c'), { ...ok, startDate: '10/12/2026' }))
     await assertFails(setDoc(doc(db, 'tasks/d'), { ...ok, rev: 3 }))
     await assertFails(setDoc(doc(db, 'tasks/e'), { ...ok, comments: 'basura' }))
+    // Hora opcional "HH:MM" (sin el campo también vale: tareas viejas).
+    await assertSucceeds(setDoc(doc(db, 'tasks/f'), { ...ok, startDate: '2026-12-10', startTime: '09:30' }))
+    await assertSucceeds(setDoc(doc(db, 'tasks/g'), { ...ok, startTime: null }))
+    await assertFails(setDoc(doc(db, 'tasks/h'), { ...ok, startTime: '9:30' }))
+    await assertFails(setDoc(doc(db, 'tasks/i'), { ...ok, startTime: '24:00' }))
+    await assertFails(setDoc(doc(db, 'tasks/j'), { ...ok, startTime: 930 }))
   })
 })
 

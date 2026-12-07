@@ -39,7 +39,7 @@ import { QuoteItemRow } from './QuoteItemRow'
 import { AdjustmentsEditor, FreeLinesEditor, QuoteSummary } from './QuoteParts'
 import { ShoppingListCard } from './ShoppingListCard'
 import { quoteData } from './quoteSession'
-import { QUOTE_TONES, useQuoteCatalog } from './shared'
+import { QUOTE_TONES, projectOptions, useQuoteCatalog } from './shared'
 import { useQuoteSession } from './useQuoteSession'
 import { Loading } from '@/components/ui/loading'
 
@@ -366,8 +366,28 @@ function Editor({
         <div className="flex min-w-0 flex-col gap-4">
           <Card>
             <div className="grid gap-3 md:grid-cols-2">
-              <Field id="q-title" label="Título *">
+              <Field id="q-title" label="Título *" className="md:col-span-2">
                 <Input id="q-title" value={draft.title} disabled={!editable} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+              </Field>
+              <Field id="q-client" label="Cliente">
+                <Select
+                  id="q-client"
+                  value={client?.id ?? ''}
+                  disabled={!editable}
+                  onChange={(e) => {
+                    const clientId = e.target.value || null
+                    // Un proyecto de otro cliente (o sin cliente) deja de valer: se quita.
+                    const keepProject = !!project && project.clientId === clientId
+                    setDraft({ ...draft, clientId, projectId: keepProject ? draft.projectId : null })
+                  }}
+                >
+                  <option value="">Sin cliente</option>
+                  {clients.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
               </Field>
               <Field id="q-project" label="Proyecto">
                 <Select
@@ -380,32 +400,13 @@ function Editor({
                   }}
                 >
                   <option value="">Sin proyecto</option>
-                  {projects
-                    .filter((p) => p.status !== 'archivado' || p.id === draft.projectId)
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.title}
-                      </option>
-                    ))}
+                  {projectOptions(projects, clients, client?.id ?? null, draft.projectId).map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
                 </Select>
               </Field>
-              {!project && (
-                <Field id="q-client" label="Cliente">
-                  <Select
-                    id="q-client"
-                    value={draft.clientId ?? ''}
-                    disabled={!editable}
-                    onChange={(e) => setDraft({ ...draft, clientId: e.target.value || null })}
-                  >
-                    <option value="">Sin cliente</option>
-                    {clients.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              )}
             </div>
           </Card>
 

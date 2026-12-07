@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { DataApi, Project, SettingsState } from '@/data/api'
+import type { Client, DataApi, Project, SettingsState } from '@/data/api'
 import { useEdgeBanding, useHardware, useMaterials, useServiceRates } from '@/data/hooks'
 import { todayIso } from '@/domain/dates'
 import type { RatesLike } from '@/domain/quote'
@@ -65,4 +65,24 @@ export function startQuote(api: DataApi, me: string, project: Project | null, se
   const res = api.createQuote(newQuoteInput({ project, settings, today: todayIso() }), me)
   notifyWrite(res, 'Presupuesto creado')
   return res.id
+}
+
+/**
+ * Proyectos para elegir en un presupuesto. Con cliente: solo los suyos. Sin cliente: todos, con el
+ * nombre del cliente al lado. Los archivados no salen, salvo el que ya está elegido.
+ */
+export function projectOptions(
+  projects: Project[],
+  clients: Client[],
+  clientId: string | null,
+  selectedId: string | null,
+): { id: string; label: string }[] {
+  const clientName = new Map(clients.map((c) => [c.id, c.name]))
+  return projects
+    .filter((p) => p.status !== 'archivado' || p.id === selectedId)
+    .filter((p) => !clientId || p.clientId === clientId)
+    .map((p) => {
+      const name = clientName.get(p.clientId)
+      return { id: p.id, label: clientId || !name ? p.title : `${p.title} — ${name}` }
+    })
 }

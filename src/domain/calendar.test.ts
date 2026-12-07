@@ -75,3 +75,11 @@ describe('calendario', () => {
     expect(monthLabel('2026-12')).toBe('diciembre de 2026')
   })
 })
+
+describe('busyPeriods con hora', () => {
+  it('pone la hora delante del título de la tarea', () => {
+    const [b] = busyPeriods([], [{ id: 't1', title: 'Medir', done: false, startDate: '2026-12-10', startTime: '09:30', days: 1 }])
+    expect(b.title).toBe('09:30 · Medir')
+  })
+})
+

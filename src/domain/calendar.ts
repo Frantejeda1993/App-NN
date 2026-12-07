@@ -31,6 +31,8 @@ export interface TaskLike {
   title: string
   done: boolean
   startDate: string | null
+  /** Hora "HH:MM" del primer día (opcional). */
+  startTime?: string | null
   days: number | null
 }
 
@@ -56,7 +58,8 @@ export function busyPeriods(projects: ProjectLike[], tasks: TaskLike[]): Busy[] 
   }
   for (const t of tasks) {
     if (!t.startDate) continue
-    out.push({ kind: 'tarea', id: t.id, title: t.title, start: t.startDate, end: periodEnd(t.startDate, t.days), done: t.done })
+    const title = t.startTime ? `${t.startTime} · ${t.title}` : t.title
+    out.push({ kind: 'tarea', id: t.id, title, start: t.startDate, end: periodEnd(t.startDate, t.days), done: t.done })
   }
   return out.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || a.title.localeCompare(b.title, 'es'))
 }

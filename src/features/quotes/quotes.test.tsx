@@ -269,4 +269,34 @@ describe('presupuestos', () => {
     await userEvent.click(screen.getByRole('button', { name: /guardar mueble/i }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
+
+  it('los proyectos dependen del cliente elegido', async () => {
+    const { api, client, project } = setup()
+    const luis = api.seedClient({ name: 'Luis Gómez' })
+    const placard = api.seedProject({ title: 'Placard Luis', clientId: luis.id, shares: { [ME]: 10000 } })
+    const q = api.seedQuote({ title: 'Mesa' })
+    renderApp(`/presupuestos/${q.id}`, api)
+
+    const projectSelect = await screen.findByLabelText('Proyecto')
+    const clientSelect = screen.getByLabelText('Cliente')
+    const options = () => within(projectSelect).getAllByRole('option').map((o) => o.textContent)
+    // Sin cliente: todos, con el nombre del cliente.
+    expect(options()).toEqual(['Sin proyecto', 'Cocina Ana — Ana Pérez', 'Placard Luis — Luis Gómez'])
+
+    // Con cliente: solo los suyos.
+    await userEvent.selectOptions(clientSelect, luis.id)
+    expect(options()).toEqual(['Sin proyecto', 'Placard Luis'])
+    await userEvent.selectOptions(projectSelect, placard.id)
+    expect(projectSelect).toHaveValue(placard.id)
+
+    // Cambiar a otro cliente quita el proyecto que ya no es suyo.
+    await userEvent.selectOptions(clientSelect, client.id)
+    expect(projectSelect).toHaveValue('')
+    expect(options()).toEqual(['Sin proyecto', 'Cocina Ana'])
+
+    // Elegir un proyecto sin cliente pone su cliente.
+    await userEvent.selectOptions(clientSelect, '')
+    await userEvent.selectOptions(projectSelect, project.id)
+    expect(clientSelect).toHaveValue(client.id)
+  })
 })

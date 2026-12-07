@@ -8,6 +8,9 @@ export const scheduleDaysSchema = z
   .min(1, 'Al menos 1 día')
   .max(365, 'Como mucho 365 días')
 
+/** Hora del día, "HH:MM" en 24 h. */
+export const timeOfDaySchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora con formato HH:MM')
+
 // ---- tasks/{id}: tareas por hacer (Inicio y calendario) ----------------------
 export const TaskCommentSchema = z.object({
   id: idSchema,
@@ -26,6 +29,8 @@ export const TaskDataSchema = z.object({
   doneBy: emailKeySchema.nullable().default(null),
   /** Desde cuándo ocupa el calendario (null = sin fecha). */
   startDate: nullableIsoDate,
+  /** Hora del primer día, "HH:MM" (null = sin hora; solo tiene sentido con fecha). */
+  startTime: timeOfDaySchema.nullable().default(null),
   /** Cuántos días dura (null con fecha = 1 día). */
   days: scheduleDaysSchema.nullable().default(null),
   comments: z.array(TaskCommentSchema).max(200, 'Demasiados comentarios').default([]),
