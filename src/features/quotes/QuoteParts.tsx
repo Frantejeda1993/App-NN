@@ -1,9 +1,9 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { Plus, Trash2 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/form'
 import { MoneyInput } from '@/components/ui/money-input'
-import { formatEuros, parseEuros } from '@/domain/money'
+import { formatEuros } from '@/domain/money'
 import type { ItemBreakdown, QuoteTotals } from '@/domain/quote'
 import { formatPercent } from '@/domain/percent'
 import { newLocalId } from '@/domain/quoteLifecycle'
@@ -45,26 +45,20 @@ export function Breakdown({ b }: { b: ItemBreakdown }) {
   )
 }
 
-/** Resumen: placas a comprar, subtotales, total, seña y aceptado. */
+/** Resumen: placas a comprar, subtotales, total, señal y aceptado. */
 export function QuoteSummary({
   totals,
   depositBp,
   partial,
   recalc,
   onRecalcChange,
-  onTotalChange,
-  totalItems = [],
+  totalChange,
 }: {
   totals: QuoteTotals
   depositBp: number
   partial: boolean
-  /**
-   * Cambiar el total (con IVA): la diferencia se reparte entre los muebles.
-   * Devuelve un mensaje de error o null si se aplicó. Sin esto no se puede cambiar.
-   */
-  onTotalChange?: (totalCents: number, excludedIds: string[]) => string | null
-  /** Muebles (nombre y precio) para elegir entre cuáles se reparte la diferencia. */
-  totalItems?: { id: string; name: string; totalCents: number }[]
+  /** «Cambiar total» (`TotalChangeBlock`), debajo del total. */
+  totalChange?: ReactNode
   /** Aceptación parcial: precios de lo aceptado recalculados (con `onRecalcChange`, se puede cambiar). */
   recalc?: boolean
   onRecalcChange?: (recalc: boolean) => void
@@ -108,9 +102,21 @@ export function QuoteSummary({
         {totals.freeLinesCents !== 0 && row('Líneas libres', totals.freeLinesCents)}
         {totals.adjustmentsCents !== 0 && row('Ajustes', totals.adjustmentsCents)}
         {totals.vatCents !== 0 && row('IVA', totals.vatCents)}
+        {totals.totalChange && !totals.totalChange.error && (
+          <>
+            {row('Total calculado', totals.totalChange.baseTotalCents)}
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Cambio de total</span>
+              <span className="tabular-nums">
+                {totals.totalChange.targetCents >= totals.totalChange.baseTotalCents ? '+' : '−'}
+                {formatEuros(Math.abs(totals.totalChange.targetCents - totals.totalChange.baseTotalCents))}
+              </span>
+            </div>
+          </>
+        )}
         {row('Total', totals.totalCents, true)}
-        {onTotalChange && <TotalEditor current={totals.totalCents} items={totalItems} onApply={onTotalChange} />}
-        {depositBp > 0 && row(`Seña (${formatPercent(depositBp)})`, totals.depositCents)}
+        {totalChange}
+        {depositBp > 0 && row(`Señal (${formatPercent(depositBp)})`, totals.depositCents)}
         {partial && row(totals.recalculated ? 'Total aceptado (recalculado)' : 'Total aceptado', totals.acceptedTotalCents, true)}
         {partial && onRecalcChange && (
           <label className="mt-1 flex items-start gap-2 text-xs text-muted-foreground">
@@ -121,119 +127,6 @@ export function QuoteSummary({
       </div>
       <Profit totals={totals} partial={partial} />
     </div>
-  )
-}
-
-/** «Cambiar total»: escribir el total que se quiere y repartir la diferencia entre los muebles. */
-function TotalEditor({
-  current,
-  items,
-  onApply,
-}: {
-  current: number
-  items: { id: string; name: string; totalCents: number }[]
-  onApply: (totalCents: number, excludedIds: string[]) => string | null
-}) {
-  const [text, setText] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  // Muebles que no entran en el reparto (conservan su precio).
-  const [excluded, setExcluded] = useState<string[]>([])
-  const toggle = (id: string, shared: boolean) => {
-    setExcluded((prev) => (shared ? prev.filter((x) => x !== id) : [...prev, id]))
-    setError(null)
-  }
-  const toInput = (c: number) => formatEuros(c).replace(/\s?€/, '')
-
-  if (text === null) {
-    return (
-      <Button
-        size="sm"
-        variant="ghost"
-        className="self-end"
-        onClick={() => {
-          setText(toInput(current))
-          setExcluded([])
-        }}
-      >
-        <Pencil /> Cambiar total
-      </Button>
-    )
-  }
-  const cents = parseEuros(text)
-  const diff = cents !== null ? cents - current : null
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    if (cents === null || cents < 0) return setError('Escribí un importe válido')
-    const err = onApply(cents, excluded.filter((id) => items.some((i) => i.id === id)))
-    if (err) return setError(err)
-    setText(null)
-    setError(null)
-  }
-  return (
-    <form aria-label="Cambiar el total" onSubmit={submit} noValidate className="mt-1 flex flex-col gap-1.5 rounded-lg bg-muted/60 p-2">
-      <label htmlFor="quote-new-total" className="text-xs font-medium">
-        Total nuevo (€, con IVA)
-      </label>
-      <Input
-        id="quote-new-total"
-        inputMode="decimal"
-        value={text}
-        autoFocus
-        aria-invalid={!!error}
-        aria-describedby={error ? 'quote-new-total-error' : undefined}
-        onChange={(e) => {
-          setText(e.target.value)
-          setError(null)
-        }}
-      />
-      <p className="text-xs text-muted-foreground">
-        {diff !== null && diff !== 0
-          ? `${diff > 0 ? 'Sube' : 'Baja'} ${formatEuros(Math.abs(diff))}: se reparte entre los muebles${excluded.length > 0 ? ' elegidos' : ''} en proporción a su precio.`
-          : 'La diferencia se reparte entre los muebles en proporción a su precio.'}
-      </p>
-      {items.length > 1 && (
-        <fieldset className="flex flex-col gap-1">
-          <legend className="mb-0.5 text-xs font-medium">Repartir entre</legend>
-          {items.map((i, idx) => (
-            <label key={i.id} className="flex items-center gap-2 text-xs">
-              <input
-                type="checkbox"
-                className="size-4"
-                checked={!excluded.includes(i.id)}
-                onChange={(e) => toggle(i.id, e.target.checked)}
-              />
-              <span className="min-w-0 flex-1 truncate">
-                {idx + 1}. {i.name}
-              </span>
-              <span className="tabular-nums text-muted-foreground">
-                {formatEuros(i.totalCents)}
-                {excluded.includes(i.id) && ' (queda igual)'}
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-      {error && (
-        <p id="quote-new-total-error" role="alert" className="text-xs font-medium text-destructive">
-          {error}
-        </p>
-      )}
-      <div className="flex justify-end gap-2">
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            setText(null)
-            setError(null)
-          }}
-        >
-          Cancelar
-        </Button>
-        <Button size="sm" type="submit">
-          Aplicar
-        </Button>
-      </div>
-    </form>
   )
 }
 

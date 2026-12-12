@@ -62,13 +62,13 @@ test('del cliente al cobro: presupuesto aceptado en parte alimenta lo pendiente 
   await expect(kpi(page, 'Por cobrar de presupuestos aceptados')).toHaveText(euros('1.000,00'))
   await expect(kpi(page, 'Presupuestos enviados (sin respuesta)')).toHaveText(euros('0,00'))
 
-  // Seña de 300 € desde el proyecto → baja lo pendiente
+  // Señal de 300 € desde el proyecto → baja lo pendiente
   await page.goto(quoteUrl)
   await page.getByRole('link', { name: 'Cocina Ana' }).first().click()
   await page.getByRole('link', { name: /registrar cobro/i }).click()
   await page.getByLabel(/^importe/i).fill('300')
   await page.getByLabel(/caja donde entra/i).selectOption({ label: 'Banco' })
-  await page.getByLabel(/descripción/i).fill('Seña')
+  await page.getByLabel(/descripción/i).fill('Señal')
   await page.getByRole('button', { name: /registrar movimiento/i }).click()
   // Ofrece registrar lo que falta comprar como gastos: por ahora no.
   await page.getByRole('dialog', { name: /gastos de la lista de compras/i }).getByRole('button', { name: /ahora no/i }).click()

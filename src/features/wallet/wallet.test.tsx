@@ -22,14 +22,14 @@ function seed() {
 const movements = (api: FakeDataApi) => [...api.movements.values()]
 
 describe('nuevo movimiento', () => {
-  it('registra un cobro de seña en una caja', async () => {
+  it('registra un cobro de señal en una caja', async () => {
     const { api, efectivo, cocina } = seed()
     renderApp('/billetera/nuevo', api)
 
     await userEvent.type(await screen.findByLabelText(/importe/i), '1.500')
     await userEvent.selectOptions(screen.getByLabelText(/proyecto/i), cocina.id)
     await userEvent.selectOptions(screen.getByLabelText(/caja donde entra/i), efectivo.id)
-    await userEvent.type(screen.getByLabelText(/descripción/i), 'Seña')
+    await userEvent.type(screen.getByLabelText(/descripción/i), 'Señal')
     await userEvent.click(screen.getByRole('button', { name: /registrar movimiento/i }))
 
     await waitFor(() => expect(movements(api)).toHaveLength(1))
@@ -202,7 +202,7 @@ describe('detalle: editar, eliminar e historial', () => {
 
   it('eliminar pide motivo, deja el movimiento tachado y fuera de la lista', async () => {
     const { api, efectivo, cocina } = seed()
-    const m = api.seedMovement({ type: 'cobro', amountCents: 50000, date: today, projectId: cocina.id, boxId: efectivo.id, description: 'Seña duplicada' })
+    const m = api.seedMovement({ type: 'cobro', amountCents: 50000, date: today, projectId: cocina.id, boxId: efectivo.id, description: 'Señal duplicada' })
     const { unmount } = renderApp(`/billetera/movimientos/${m.id}`, api)
 
     await userEvent.click(await screen.findByRole('button', { name: /eliminar/i }))
@@ -218,7 +218,7 @@ describe('detalle: editar, eliminar e historial', () => {
     renderApp('/billetera?tab=movimientos', api)
     expect(await screen.findByText(/no hay movimientos con estos filtros/i)).toBeInTheDocument()
     await userEvent.click(screen.getByLabelText(/mostrar eliminados/i))
-    expect(screen.getByText(/seña duplicada/i)).toBeInTheDocument()
+    expect(screen.getByText(/señal duplicada/i)).toBeInTheDocument()
   })
 
   it('un gasto pendiente se marca como pagado desde una caja', async () => {

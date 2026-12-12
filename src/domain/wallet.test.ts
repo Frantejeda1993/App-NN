@@ -121,7 +121,7 @@ describe('filterMovements', () => {
 describe('diffMovement', () => {
   it('lista solo los campos que cambiaron', () => {
     const before = { ...base, version: 1 }
-    const after = { ...base, version: 2, amountCents: 12000, description: 'seña' }
+    const after = { ...base, version: 2, amountCents: 12000, description: 'señal' }
     expect(diffMovement(before, after).map((d) => d.field)).toEqual(['amountCents', 'description'])
   })
 })

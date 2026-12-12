@@ -85,7 +85,7 @@ export function ProjectMovements({
             {estimatedCostCents !== null ? (
               <span className={real > estimatedCostCents ? 'text-destructive' : ''}>
                 {formatEuros(real)} / {formatEuros(estimatedCostCents)}
-                {/* No solo en rojo: en blanco y negro el color no alcanza. */}
+                {/* No solo en rojo: en alto contraste o para quien no distingue colores, el color no alcanza. */}
                 {real > estimatedCostCents && ' (excedido)'}
               </span>
             ) : (

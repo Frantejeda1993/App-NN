@@ -50,7 +50,7 @@ describe('modo de color', () => {
     const auto = await screen.findByRole('radio', { name: 'Automático (según el sistema)' })
     expect(auto).toBeChecked()
 
-    await user.click(screen.getByRole('radio', { name: 'Blanco y negro' }))
+    await user.click(screen.getByRole('radio', { name: 'Alto contraste (OLED)' }))
     expect(theme()).toBe('bw')
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('bw')
 
@@ -69,7 +69,7 @@ describe('modo de color', () => {
     const user = userEvent.setup()
     renderApp('/ajustes')
 
-    expect(await screen.findByRole('radio', { name: 'Blanco y negro' })).toBeChecked()
+    expect(await screen.findByRole('radio', { name: 'Alto contraste (OLED)' })).toBeChecked()
     await user.click(screen.getByRole('radio', { name: 'Automático (según el sistema)' }))
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull()
     expect(theme()).toBe('light')

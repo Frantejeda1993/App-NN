@@ -101,7 +101,7 @@ export function quotePdfModel({
     out.push({ label: 'IVA', amount: eur(totals.vatCents) })
   }
   out.push({ label: 'Total', amount: eur(totals.totalCents), strong: true })
-  if (quote.depositBp > 0) out.push({ label: `Seña (${formatPercent(quote.depositBp)})`, amount: eur(totals.depositCents) })
+  if (quote.depositBp > 0) out.push({ label: `Señal (${formatPercent(quote.depositBp)})`, amount: eur(totals.depositCents) })
   if (showExcluded) out.push({ label: 'Total aceptado', amount: eur(totals.acceptedTotalCents), strong: true })
 
   return {

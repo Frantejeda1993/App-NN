@@ -11,10 +11,10 @@ test('un movimiento se edita con historial y se elimina con motivo sin perderse'
   await page.goto(`/#/billetera/nuevo?tipo=cobro&proyecto=${projectId}`)
   await page.getByLabel(/^importe/i).fill('500')
   await page.getByLabel(/caja donde entra/i).selectOption({ label: 'Banco' })
-  await page.getByLabel(/descripción/i).fill('Seña cocina')
+  await page.getByLabel(/descripción/i).fill('Señal cocina')
   await page.getByRole('button', { name: /registrar movimiento/i }).click()
   await page.goto('/#/billetera?tab=movimientos')
-  await page.getByRole('link', { name: /seña cocina/i }).click()
+  await page.getByRole('link', { name: /señal cocina/i }).click()
   const detailUrl = page.url()
   const id = detailUrl.split('/').pop()!
 
@@ -39,7 +39,7 @@ test('un movimiento se edita con historial y se elimina con motivo sin perderse'
   await page.goto('/#/billetera')
   await expect(kpi(page, 'Dinero en cajas')).toHaveText(euros('0,00'))
   await page.goto('/#/billetera?tab=movimientos')
-  await expect(page.getByRole('link', { name: /seña cocina/i })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /señal cocina/i })).toHaveCount(0)
   await page.getByLabel(/mostrar eliminados/i).check()
-  await expect(page.getByRole('link', { name: /seña cocina/i })).toBeVisible()
+  await expect(page.getByRole('link', { name: /señal cocina/i })).toBeVisible()
 })

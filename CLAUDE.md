@@ -117,10 +117,12 @@ tocaste `firestore.rules`, también `npm run test:rules` (o el CI, que corre con
   bolsillo de un socio (`splitGeneralExpensePayment`, deuda del taller con él): un `gasto_general` por parte, en un
   solo lote (`createMovements`). Al marcar pagado un gasto pendiente se confirma el importe
   (`paidWithAmount` ajusta en proporción las partes entre proyectos).
-- **Cambiar el total del presupuesto** (`distributeQuoteTotal`, `src/domain/quoteTotal.ts`): el total nuevo es con
-  IVA; la diferencia del subtotal se reparte entre los muebles en proporción a su precio (`allocateByWeights`) y
-  queda en `finalPriceCents` de cada uno. Se pueden exceptuar muebles (conservan su precio). Líneas libres y
-  ajustes no se tocan; nunca deja muebles en negativo.
+- **Cambiar el total del presupuesto** (`totalChange` del presupuesto: `totalCents` con IVA, `excludedIds`,
+  `by`, `at`): queda guardado y se puede modificar o deshacer (`features/quotes/TotalChange.tsx`). `computeQuote`
+  lo aplica sobre los precios calculados con `distributeQuoteTotal` (`src/domain/quoteTotal.ts`): la diferencia
+  del subtotal va a los muebles no exceptuados en proporción a su precio (`ItemBreakdown.changeCents`), sin tocar
+  `finalPriceCents`. Si ya no se puede aplicar (muebles en negativo) avisa y usa el calculado
+  (`totals.totalChange.error`). Líneas libres y ajustes no se tocan.
 - **Motivo del cambio**: `updateMovement(..., reason)` lo guarda en `auditLog.reason` (opcional).
 - **Lo que falta comprar** (`pendingPurchases`, `src/domain/shopping.ts`): líneas de la lista de
   compras del presupuesto aceptado sin marcar como compradas (los herrajes a mano usan
@@ -155,14 +157,15 @@ Todo está en `src/index.css`:
   `input`, `primary`, `secondary`, `accent`, `destructive`, `success`, `warning`, `ring`,
   `sidebar-*`. **Nunca** clases de paleta sueltas (`amber-600`, `emerald-500`…) ni hex en componentes.
 - **Modos de color**: cada token tiene tres versiones según `data-theme` en `<html>`: `light`,
-  `dark` y `bw` (blanco y negro: fondo negro y todo lo demás blanco, sin grises). En Ajustes se elige
-  Automático (por defecto: sigue `prefers-color-scheme`), Claro, Oscuro o Blanco y negro; se guarda
+  `dark` y `bw` («Alto contraste (OLED)»: superficies en negro puro separadas por bordes, texto blanco, nogal y
+  estados en colores vivos; nada de grises casi negros, que en OLED/WOLED se ven manchados). En Ajustes se elige
+  Automático (por defecto: sigue `prefers-color-scheme`), Claro, Oscuro o Alto contraste; se guarda
   en `localStorage` (`taller-theme`, por dispositivo). `public/theme-init.js` lo aplica antes del
   primer pintado (archivo propio: la CSP no admite scripts en línea) y `src/lib/theme.ts` después;
-  si cambiás la clave o los valores, cambiá los dos. En `bw` éxito/aviso/peligro son todos blancos:
-  **ninguna información solo por color** (texto, signo, ícono o barra además del color). Los tintes
-  translúcidos (`bg-primary/12`, `border-primary/40`, `hover:bg-primary/90`) sobre negro dan gris:
-  donde se usen, agregar la variante `bw:` (definida en `index.css`) con blanco o negro puros, p. ej.
+  si cambiás la clave o los valores, cambiá los dos. **Ninguna información solo por color** (texto, signo,
+  ícono o barra además del color). Los tintes translúcidos (`bg-primary/12`, `border-primary/40`,
+  `hover:bg-primary/90`) sobre negro dan grises casi negros: donde se usen, agregar la variante `bw:`
+  (definida en `index.css`) con contornos o colores plenos, p. ej.
   `bw:bg-transparent bw:ring-current` (como en `Badge`).
   La vista 3D conserva los colores de los materiales (es contenido, no interfaz).
 - **Tipografía**: `font-display` = Calistoga (los `h1` la usan solos; títulos de diálogo y marca),

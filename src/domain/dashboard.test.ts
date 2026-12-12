@@ -26,7 +26,7 @@ const mv = (over: Partial<WalletMovement>): WalletMovement => ({
 
 /**
  * Caso armado con números del Excel (hojas "Ingresos y Gastos" / "Balances"):
- * Abraham Cocina con seña 6500, gastos de maderas y ferretería, un router que
+ * Abraham Cocina con señal 6500, gastos de maderas y ferretería, un router que
  * pagó Nacho de su bolsillo, el alquiler del taller y un retiro.
  */
 function excelCase(): DashboardInput {

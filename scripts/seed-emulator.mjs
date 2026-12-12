@@ -73,7 +73,7 @@ async function movement(id, data) {
     entity: 'movements', entityId: id, version: 1, action: 'create', before: null, after: full, by: DEV_EMAIL, at: new Date(),
   })
 }
-await movement('demo-m1', { type: 'cobro', amountCents: 500000, date: iso(-8), projectId: 'demo-cocina', boxId: 'demo-banco', description: 'Seña cocina' })
+await movement('demo-m1', { type: 'cobro', amountCents: 500000, date: iso(-8), projectId: 'demo-cocina', boxId: 'demo-banco', description: 'Señal cocina' })
 await movement('demo-m2', { type: 'gasto_proyecto', amountCents: 121059, date: iso(-6), projectId: 'demo-cocina', boxId: 'demo-banco', category: 'Maderas' })
 await movement('demo-m3', { type: 'gasto_proyecto', amountCents: 26368, date: iso(-5), projectId: 'demo-cocina', paidBy: 'nahuel@taller.test', category: 'Herramientas', description: 'Router' })
 await movement('demo-m4', { type: 'transferencia', amountCents: 50000, date: iso(-4), boxId: 'demo-banco', toBoxId: 'demo-efectivo' })

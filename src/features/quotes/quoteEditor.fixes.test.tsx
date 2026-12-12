@@ -117,11 +117,11 @@ describe('editor de presupuestos — revisión', () => {
     expect(api.projects.get(p.id)!.acceptedQuoteId).toBeNull()
   })
 
-  it('vaciar la seña no la deja en 0 %', async () => {
+  it('vaciar la señal no la deja en 0 %', async () => {
     const api = new FakeDataApi()
     const q = api.seedQuote({ title: 'Cocina', depositBp: 3000 })
     renderApp(`/presupuestos/${q.id}`, api)
-    const deposit = await screen.findByLabelText(/seña/i)
+    const deposit = await screen.findByLabelText(/señal/i)
     await userEvent.clear(deposit)
     expect(screen.getByText(/un número entre 0 y 100/i)).toBeInTheDocument()
     await userEvent.type(deposit, '40')

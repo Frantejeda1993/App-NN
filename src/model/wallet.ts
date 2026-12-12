@@ -62,7 +62,7 @@ export type GeneralExpenseData = z.infer<typeof GeneralExpenseDataSchema>
 
 // ---- movements ---------------------------------------------------------------
 export const MOVEMENT_TYPES = [
-  'cobro', // ingreso de un proyecto (seña o pago)
+  'cobro', // ingreso de un proyecto (señal o pago)
   'gasto_proyecto',
   'gasto_general',
   'retiro', // un socio saca dinero

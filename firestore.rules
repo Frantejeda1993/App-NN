@@ -378,7 +378,10 @@ service cloud.firestore {
         && d.items is list && d.items.size() <= 200
         && d.freeLines is list && d.freeLines.size() <= 100
         && d.adjustments is list && d.adjustments.size() <= 50
-        && (!('purchased' in d) || (d.purchased is list && d.purchased.size() <= 500));
+        && (!('purchased' in d) || (d.purchased is list && d.purchased.size() <= 500))
+        && (!('totalChange' in d) || d.totalChange == null
+          || (d.totalChange is map && d.totalChange.totalCents is int && d.totalChange.totalCents >= 0
+            && d.totalChange.excludedIds is list && d.totalChange.excludedIds.size() <= 200));
     }
 
     match /quotes/{quoteId} {

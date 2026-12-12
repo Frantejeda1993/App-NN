@@ -171,7 +171,7 @@ export const QuoteDataSchema = z.object({
   items: z.array(FurnitureItemSchema).max(200).default([]).refine(uniqueIds, 'Ids de muebles repetidos'),
   freeLines: z.array(FreeLineSchema).max(100).default([]).refine(uniqueIds, 'Ids de líneas repetidos'),
   adjustments: z.array(AdjustmentSchema).max(50).default([]).refine(uniqueIds, 'Ids de ajustes repetidos'),
-  /** Anticipo / seña pedida (bp). */
+  /** Anticipo / señal pedida (bp). */
   depositBp: bpSchema.default(0),
   /** IVA (bp); 0 = sin IVA (por ahora no se usa). */
   vatBp: bpSchema.default(0),
@@ -182,6 +182,21 @@ export const QuoteDataSchema = z.object({
    * presupuesto tuviera solo esos muebles (cambia el aprovechamiento de las placas).
    */
   recalcAccepted: z.boolean().default(false),
+  /**
+   * Total cambiado a mano (con IVA): la diferencia con el calculado se reparte entre
+   * los muebles no exceptuados al calcular (no toca sus precios guardados). null = sin cambio.
+   */
+  totalChange: z
+    .object({
+      totalCents: nonNegativeCentsSchema,
+      /** Muebles que conservan su precio. */
+      excludedIds: z.array(idSchema).max(200).default([]),
+      /** Quién y cuándo lo cambió (para seguirlo). */
+      by: z.string().max(200).default(''),
+      at: z.iso.datetime().nullable().default(null),
+    })
+    .nullable()
+    .default(null),
   /** Lista de compras: claves de lo ya comprado (sheet:<id>, edge:<id>, hw:<id>). */
   purchased: z.array(z.string().min(1).max(200)).max(500).default([]),
   /** Totales calculados y guardados para listar sin recalcular. */

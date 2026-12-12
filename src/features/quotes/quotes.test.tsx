@@ -313,13 +313,53 @@ describe('presupuestos', () => {
     const input = within(form).getByLabelText(/total nuevo/i)
     await userEvent.clear(input)
     await userEvent.type(input, '500')
-    expect(form).toHaveTextContent(/sube 100,00/i)
+    expect(form).toHaveTextContent(/100,00 € más que el calculado/i)
     await userEvent.click(within(form).getByRole('button', { name: /aplicar/i }))
     expect(screen.queryByRole('form', { name: /cambiar el total/i })).not.toBeInTheDocument()
 
+    // Queda a la vista: calculado, cambio y quién lo cambió.
+    const summary = screen.getByRole('region', { name: /total cambiado/i })
+    expect(summary).toHaveTextContent(/total cambiado a mano a 500,00/i)
+    expect(screen.getByText('Total calculado').nextSibling).toHaveTextContent('400,00')
+    expect(screen.getByText('Cambio de total').nextSibling).toHaveTextContent('+100,00')
+
     await userEvent.click(screen.getByRole('button', { name: /guardar presupuesto/i }))
-    await waitFor(() => expect(api.quotes.get(q.id)!.items.map((i) => i.finalPriceCents)).toEqual([37500, 12500]))
-    expect(api.quotes.get(q.id)!.totals.totalCents).toBe(50000)
+    // Los precios de los muebles no se tocan: el cambio se guarda aparte.
+    await waitFor(() => expect(api.quotes.get(q.id)!.totals.totalCents).toBe(50000))
+    const saved = api.quotes.get(q.id)!
+    expect(saved.items.map((i) => i.finalPriceCents)).toEqual([30000, 10000])
+    expect(saved.totalChange).toMatchObject({ totalCents: 50000, excludedIds: [] })
+    expect(saved.totalChange!.at).not.toBeNull()
+  })
+
+  it('el total cambiado se puede modificar y deshacer', async () => {
+    const { api } = setup()
+    const q = api.seedQuote({
+      title: 'Cocina',
+      items: [item({ finalPriceCents: 30000 }), item({ id: 'i2', name: 'Alto 100', finalPriceCents: 10000 })],
+      totalChange: { totalCents: 50000, excludedIds: ['i2'], by: 'nacho@gmail.com', at: '2026-12-01T10:00:00.000Z' },
+    })
+    renderApp(`/presupuestos/${q.id}`, api)
+
+    const summary = await screen.findByRole('region', { name: /total cambiado/i })
+    expect(summary).toHaveTextContent(/salvo alto 100/i)
+    await userEvent.click(within(summary).getByRole('button', { name: /modificar/i }))
+    const form = screen.getByRole('form', { name: /cambiar el total/i })
+    // Abre con lo guardado.
+    expect(within(form).getByLabelText(/total nuevo/i)).toHaveValue('500,00')
+    expect(within(form).getByRole('checkbox', { name: /alto 100/i })).not.toBeChecked()
+    await userEvent.clear(within(form).getByLabelText(/total nuevo/i))
+    await userEvent.type(within(form).getByLabelText(/total nuevo/i), '600')
+    await userEvent.click(within(form).getByRole('button', { name: /aplicar/i }))
+    expect(screen.getByText('Total calculado').nextSibling).toHaveTextContent('400,00')
+    expect(screen.getByText('Cambio de total').nextSibling).toHaveTextContent('+200,00')
+
+    await userEvent.click(screen.getByRole('button', { name: /deshacer/i }))
+    expect(screen.queryByText('Total calculado')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /cambiar total/i })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /guardar presupuesto/i }))
+    await waitFor(() => expect(api.quotes.get(q.id)!.totalChange).toBeNull())
+    expect(api.quotes.get(q.id)!.totals.totalCents).toBe(40000)
   })
 
   it('no deja un total que pondría los muebles en negativo', async () => {
@@ -361,6 +401,11 @@ describe('presupuestos', () => {
     await userEvent.click(within(form).getByRole('button', { name: /aplicar/i }))
 
     await userEvent.click(screen.getByRole('button', { name: /guardar presupuesto/i }))
-    await waitFor(() => expect(api.quotes.get(q.id)!.items.map((i) => i.finalPriceCents)).toEqual([37500, 12500, 20000]))
+    await waitFor(() => expect(api.quotes.get(q.id)!.totals.totalCents).toBe(70000))
+    expect(api.quotes.get(q.id)!.totalChange).toMatchObject({ totalCents: 70000, excludedIds: ['i3'] })
+    // En la lista, cada mueble con lo que le tocó.
+    const list = screen.getByRole('list', { name: /muebles del presupuesto/i })
+    expect(list).toHaveTextContent('375,00')
+    expect(list).toHaveTextContent('200,00')
   })
 })

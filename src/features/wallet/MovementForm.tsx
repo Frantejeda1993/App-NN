@@ -448,7 +448,7 @@ export function MovementForm({
       )}
 
       <Field id="mv-description" label="Descripción" className="md:col-span-2" error={errors.description}>
-        <Textarea id="mv-description" placeholder="Ej.: seña cocina, compra de bisagras…" value={description} onChange={(e) => setDescription(e.target.value)} />
+        <Textarea id="mv-description" placeholder="Ej.: señal cocina, compra de bisagras…" value={description} onChange={(e) => setDescription(e.target.value)} />
       </Field>
 
       {/* Errores sin campo propio (estado, tipo…): que nunca quede un "no hace nada". */}

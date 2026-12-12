@@ -76,7 +76,7 @@ export function Badge({
       className={cn(
         'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
         tones[tone],
-        // Blanco y negro: sin tinte gris, solo el contorno (el texto dice el estado).
+        // Alto contraste: sin tinte gris, solo el contorno (el texto dice el estado).
         'bw:bg-transparent bw:ring-current',
         className,
       )}

@@ -6,7 +6,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { Badge, Card, Field, Input, Select, Textarea } from '@/components/ui/form'
 import { useData, useMyEmail } from '@/data/DataProvider'
 import type { Client, Project, Quote, Template } from '@/data/api'
-import { useClients, useProjects, useQuote, useQuotes, useTemplates, useWorkshopSettings } from '@/data/hooks'
+import { useClients, useMembers, useProjects, useQuote, useQuotes, useTemplates, useWorkshopSettings } from '@/data/hooks'
 import { formatDateEs, todayIso } from '@/domain/dates'
 import { formatEuros } from '@/domain/money'
 import { bpToPercent, percentToBp } from '@/domain/percent'
@@ -34,6 +34,7 @@ import {
 } from '@/model'
 import { pdfFileName, quotePdfModel } from '@/domain/quotePdf'
 import { distributeQuoteTotal } from '@/domain/quoteTotal'
+import { TotalChangeBlock, type TotalChangeValue } from './TotalChange'
 import { withEditedItem, type ItemEdit } from './itemEdit'
 import { QuoteItemDialog } from './QuoteItemDialog'
 import { QuoteItemRow } from './QuoteItemRow'
@@ -124,6 +125,8 @@ function Editor({
 }) {
   const api = useData()
   const me = useMyEmail()
+  const members = useMembers()
+  const memberName = (email: string) => members?.find((m) => m.email === email)?.name ?? email
   const navigate = useNavigate()
   const today = todayIso()
 
@@ -131,7 +134,7 @@ function Editor({
   const [itemEdit, setItemEdit] = useState<ItemEdit | null>(null)
   const [openItem, setOpenItem] = useState<string | null>(null)
   const [view3d, setView3d] = useState<{ title: string; items: { key: string; label?: string; item: FurnitureItem }[] } | null>(null)
-  // Texto de la seña mientras se escribe (vacío o inválido no pisa el valor guardado).
+  // Texto de la señal mientras se escribe (vacío o inválido no pisa el valor guardado).
   const [depositText, setDepositText] = useState<string | null>(null)
   const creatingVersion = useRef(false)
   const materialName = useCallback((id: string | null) => (id ? maps.materials.get(id)?.name : undefined), [maps])
@@ -179,11 +182,17 @@ function Editor({
     }
   }
 
-  /** Total nuevo (con IVA): la diferencia va a los muebles (quedan con precio final manual). */
-  const changeTotal = (totalCents: number, excludedIds: string[]): string | null => {
+  /** Total cambiado a mano (o null para deshacerlo): queda guardado en el presupuesto. */
+  const changeTotal = (next: TotalChangeValue | null): string | null => {
+    if (!next) {
+      setDraft({ ...draft, totalChange: null })
+      return null
+    }
     try {
-      const r = distributeQuoteTotal(totals.items, totals.subtotalCents, totalCents, draft.vatBp, excludedIds)
-      setDraft({ ...draft, items: draft.items.map((i) => ({ ...i, finalPriceCents: r.prices[i.id] ?? i.finalPriceCents })) })
+      // Se valida contra el calculado (sin el cambio anterior).
+      const base = computeQuote({ ...draft, totalChange: null }, maps, rates)
+      distributeQuoteTotal(base.items, base.subtotalCents, next.totalCents, draft.vatBp, next.excludedIds)
+      setDraft({ ...draft, totalChange: { ...next, by: me, at: new Date().toISOString() } })
       return null
     } catch (e) {
       return e instanceof Error ? e.message : String(e)
@@ -601,7 +610,7 @@ function Editor({
           <Card>
             <h2 className="mb-2 font-semibold">Condiciones</h2>
             <div className="grid gap-3 md:grid-cols-2">
-              <Field id="q-deposit" label="Seña (%)" error={depositError}>
+              <Field id="q-deposit" label="Señal (%)" error={depositError}>
                 <Input
                   id="q-deposit"
                   type="number"
@@ -657,8 +666,18 @@ function Editor({
               partial={!allAccepted}
               recalc={draft.recalcAccepted}
               onRecalcChange={acceptable ? (recalcAccepted) => setDraft({ ...draft, recalcAccepted }) : undefined}
-              onTotalChange={editable && !itemEdit ? changeTotal : undefined}
-              totalItems={draft.items.map((i, idx) => ({ id: i.id, name: i.name, totalCents: totals.items[idx]?.totalCents ?? 0 }))}
+              totalChange={
+                <TotalChangeBlock
+                  totals={totals}
+                  items={draft.items.map((i, idx) => {
+                    const b = totals.items[idx]
+                    return { id: i.id, name: i.name, totalCents: b ? b.totalCents - b.changeCents : 0 }
+                  })}
+                  stored={draft.totalChange}
+                  byName={memberName}
+                  onChange={editable && !itemEdit ? changeTotal : undefined}
+                />
+              }
             />
           </Card>
         </aside>

@@ -15,7 +15,7 @@ export const THEME_LABELS: Record<ThemeChoice, string> = {
   system: 'Automático (según el sistema)',
   light: 'Claro',
   dark: 'Oscuro',
-  bw: 'Blanco y negro',
+  bw: 'Alto contraste (OLED)',
 }
 
 export const THEME_STORAGE_KEY = 'taller-theme'

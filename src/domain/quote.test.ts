@@ -196,7 +196,7 @@ describe('computeQuote — desglose por mueble', () => {
 })
 
 describe('computeQuote — totales', () => {
-  it('líneas libres, ajustes, IVA, seña y total aceptado', () => {
+  it('líneas libres, ajustes, IVA, señal y total aceptado', () => {
     const r = computeQuote(
       quote([item({ id: 'a', finalPriceCents: 10000, accepted: true }), item({ id: 'b', finalPriceCents: 20000, accepted: false })], {
         freeLines: [
@@ -219,11 +219,11 @@ describe('computeQuote — totales', () => {
     // aceptado: 15000 de 36000 → el descuento se prorratea: −2000 × 15/36 = −833.
     // 14167 + 21 % (2975) = 17142
     expect(r.acceptedTotalCents).toBe(17142)
-    // La seña es sobre lo aceptado, no sobre el total.
+    // La señal es sobre lo aceptado, no sobre el total.
     expect(r.depositCents).toBe(8571)
   })
 
-  it('aceptado entero: el total aceptado es el total y la seña es sobre el total', () => {
+  it('aceptado entero: el total aceptado es el total y la señal es sobre el total', () => {
     const r = computeQuote(
       quote([item({ id: 'a', finalPriceCents: 10000, accepted: true })], { adjustments: [{ amountCents: -1000 }], depositBp: 3000 }),
       catalog(),
@@ -288,7 +288,7 @@ describe('computeQuote — aceptación parcial recalculada', () => {
     expect(r.totalCents).toBe(12000)
   })
 
-  it('recalculando, los ajustes se prorratean igual, se suma IVA y la seña es sobre lo recalculado', () => {
+  it('recalculando, los ajustes se prorratean igual, se suma IVA y la señal es sobre lo recalculado', () => {
     const r = computeQuote(
       {
         ...quote([box('a', true), box('b', false)], { adjustments: [{ amountCents: -1200 }], vatBp: 1000, depositBp: 5000 }),
@@ -306,5 +306,43 @@ describe('computeQuote — aceptación parcial recalculada', () => {
     const r = computeQuote({ ...quote([box('a', true), box('b', true)]), recalcAccepted: true }, catalog(1.5), zeroRates)
     expect(r.recalculated).toBe(false)
     expect(r.acceptedTotalCents).toBe(r.totalCents)
+  })
+})
+
+describe('computeQuote — total cambiado a mano', () => {
+  // Con precio final a mano: el material no cambia el precio.
+  const priced = (id: string, cents: number, accepted = true) => item({ id, finalPriceCents: cents, accepted })
+
+  it('reparte la diferencia sin tocar lo guardado y muestra el calculado', () => {
+    const q = quote([priced('a', 30000), priced('b', 10000), priced('c', 20000)], {
+      freeLines: [{ amountCents: 5000, accepted: true }],
+      totalChange: { totalCents: 75000, excludedIds: ['c'] },
+    })
+    const r = computeQuote(q, catalog(), zeroRates)
+    expect(r.totalCents).toBe(75000)
+    expect(r.items.map((b) => b.totalCents)).toEqual([37500, 12500, 20000])
+    expect(r.items.map((b) => b.changeCents)).toEqual([7500, 2500, 0])
+    expect(r.totalChange).toEqual({ targetCents: 75000, baseTotalCents: 65000, diffCents: 10000, error: null })
+    // Sin el cambio, vuelve al calculado.
+    expect(computeQuote({ ...q, totalChange: null }, catalog(), zeroRates).totalCents).toBe(65000)
+  })
+
+  it('si ya no se puede aplicar, avisa y deja el calculado', () => {
+    const q = quote([priced('a', 1000), priced('b', 5000)], { totalChange: { totalCents: 4000, excludedIds: ['b'] } })
+    const r = computeQuote(q, catalog(), zeroRates)
+    expect(r.totalCents).toBe(6000)
+    expect(r.totalChange?.error).toMatch(/negativo/)
+  })
+
+  it('ignora exceptuados que ya no están en el presupuesto', () => {
+    const q = quote([priced('a', 1000)], { totalChange: { totalCents: 2000, excludedIds: ['borrado'] } })
+    expect(computeQuote(q, catalog(), zeroRates).items[0].totalCents).toBe(2000)
+  })
+
+  it('con aceptación parcial recalculada conserva lo que el cambio le sumó a cada mueble', () => {
+    const q = quote([priced('a', 1000), priced('b', 1000, false)], { totalChange: { totalCents: 4000, excludedIds: [] }, recalcAccepted: true })
+    const r = computeQuote(q, catalog(), zeroRates)
+    expect(r.acceptedItems[0].totalCents).toBe(2000)
+    expect(r.acceptedTotalCents).toBe(2000)
   })
 })

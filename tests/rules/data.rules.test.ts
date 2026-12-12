@@ -289,6 +289,17 @@ describe('auditoría en documentos comunes', () => {
     await assertFails(setDoc(doc(db, 'quotes/qp3'), { ...base, purchased: Array.from({ length: 501 }, (_, i) => `hw:${i}`) }))
   })
 
+  it('el total cambiado es un importe con una lista acotada de exceptuados', async () => {
+    const db = dbAs(NACHO)
+    const base = { title: 'Q', status: 'borrador', version: 1, items: [], freeLines: [], adjustments: [], ...stamp(NACHO) }
+    await assertSucceeds(setDoc(doc(db, 'quotes/qt1'), { ...base, totalChange: null }))
+    await assertSucceeds(setDoc(doc(db, 'quotes/qt2'), { ...base, totalChange: { totalCents: 70000, excludedIds: ['i1'], by: NACHO, at: null } }))
+    await assertFails(setDoc(doc(db, 'quotes/qt3'), { ...base, totalChange: { totalCents: -1, excludedIds: [] } }))
+    await assertFails(setDoc(doc(db, 'quotes/qt4'), { ...base, totalChange: { totalCents: 1.5, excludedIds: [] } }))
+    await assertFails(setDoc(doc(db, 'quotes/qt5'), { ...base, totalChange: { totalCents: 100, excludedIds: Array.from({ length: 201 }, (_, i) => `i${i}`) } }))
+    await assertFails(setDoc(doc(db, 'quotes/qt6'), { ...base, totalChange: 700 }))
+  })
+
   it('un reparto con demasiados participantes se rechaza', async () => {
     const db = dbAs(NACHO)
     const shares = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`s${i}@x.com`, 0]))

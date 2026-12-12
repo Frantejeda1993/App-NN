@@ -67,14 +67,14 @@ describe('quotePdfModel', () => {
     expect(JSON.stringify(m)).not.toMatch(/cliente frecuente|diseño/i)
   })
 
-  it('totales, seña y total aceptado cuando es parcial', () => {
+  it('totales, señal y total aceptado cuando es parcial', () => {
     const m = model()
     // 300 + 250 + 100 − 50 = 600
     expect(m.totals).toContainEqual({ label: 'Total', amount: '600,00 €', strong: true })
     // aceptado: 300 + 100 = 400 de 650 → ajustes −50 × 400/650 = −30,77 → 369,23
     expect(m.totals).toContainEqual({ label: 'Total aceptado', amount: '369,23 €', strong: true })
-    // La seña es sobre lo aceptado: 50 % de 369,23
-    expect(m.totals).toContainEqual({ label: 'Seña (50 %)', amount: '184,62 €' })
+    // La señal es sobre lo aceptado: 50 % de 369,23
+    expect(m.totals).toContainEqual({ label: 'Señal (50 %)', amount: '184,62 €' })
     expect(m.terms).toBe('50 % al aceptar')
     expect(m.notes).toBe('No incluye electrodomésticos')
   })

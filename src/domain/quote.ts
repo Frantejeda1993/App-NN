@@ -5,7 +5,7 @@
  *   frente, como en la vista 3D); trasera = ancho·alto. Todo × cantidad.
  * - Importes escritos a mano en € (otros herrajes, mano de obra, complejidad, precio final) son
  *   del renglón completo: no se multiplican por la cantidad.
- * - Aceptación parcial: los ajustes se prorratean según la parte aceptada y la seña se calcula
+ * - Aceptación parcial: los ajustes se prorratean según la parte aceptada y la señal se calcula
  *   sobre el total aceptado.
  * - Placas enteras: por material se suman los m² × desperdicio de todos los muebles,
  *   se redondea hacia arriba a placas y ese coste se reparte entre los muebles según sus m².
@@ -18,6 +18,7 @@
 import { canonicalItem } from './item'
 import { golaDrawers, itemMaterials, sheetsNeeded } from './materialsList'
 import { allocateByWeights } from './percent'
+import { distributeQuoteTotal } from './quoteTotal'
 
 // Antes vivían acá; siguen disponibles desde el mismo lugar.
 export { drawerGroups, drawerTotal, effectiveItem } from './item'
@@ -117,8 +118,22 @@ export interface ItemBreakdown {
   regulationCents: number
   /** Suma calculada (antes del precio manual). */
   computedCents: number
-  /** Precio del mueble (manual si hay, si no el calculado). */
+  /** Precio del mueble (manual si hay, si no el calculado), con lo del total cambiado. */
   totalCents: number
+  /** Lo que le sumó (o restó) el total cambiado del presupuesto; 0 si no hay. */
+  changeCents: number
+}
+
+/** Total cambiado a mano (`totalChange` del presupuesto), ya aplicado. */
+export interface AppliedTotalChange {
+  /** Total pedido (con IVA). */
+  targetCents: number
+  /** Total calculado, sin el cambio (con IVA). */
+  baseTotalCents: number
+  /** Diferencia repartida entre los muebles (sin IVA). */
+  diffCents: number
+  /** Si ya no se puede aplicar (p. ej. los muebles quedarían en negativo), el motivo; el total es el calculado. */
+  error: string | null
 }
 
 export interface SheetLine {
@@ -157,6 +172,8 @@ export interface QuoteTotals {
   acceptedItems: ItemBreakdown[]
   /** Con aceptación parcial, los precios de lo aceptado se recalcularon. */
   recalculated: boolean
+  /** Total cambiado a mano (null si no hay). */
+  totalChange: AppliedTotalChange | null
 }
 
 /** Redondeo simétrico (lejos de 0): −2,5 → −3 igual que 2,5 → 3. */
@@ -171,6 +188,8 @@ export function computeQuote(
     vatBp: number
     /** Aceptación parcial: recalcular el precio de lo aceptado (placas solo de esos muebles). */
     recalcAccepted?: boolean
+    /** Total cambiado a mano (con IVA): la diferencia va a los muebles no exceptuados. */
+    totalChange?: { totalCents: number; excludedIds: string[] } | null
   },
   catalog: CatalogLike,
   rates: RatesLike,
@@ -198,7 +217,7 @@ export function computeQuote(
 
   // 3) Resto del desglose por mueble.
   const price = (id: string | null) => (id ? (catalog.hardware.get(id)?.priceCents ?? 0) : 0)
-  const items: ItemBreakdown[] = quoteItems.map((i, idx) => {
+  const baseItems: ItemBreakdown[] = quoteItems.map((i, idx) => {
     const q = i.quantity
     const bill = bills[idx]
     const a = bill.areas
@@ -237,12 +256,36 @@ export function computeQuote(
       regulationCents,
       computedCents,
       totalCents: i.finalPriceCents ?? computedCents,
+      changeCents: 0,
     }
   })
 
-  const itemsCents = items.reduce((s, b) => s + b.totalCents, 0)
   const freeLinesCents = quote.freeLines.reduce((s, l) => s + l.amountCents, 0)
   const adjustmentsCents = quote.adjustments.reduce((s, a) => s + a.amountCents, 0)
+
+  // 4) Total cambiado a mano: la diferencia se reparte entre los muebles (sin tocar lo guardado).
+  let items = baseItems
+  let totalChange: AppliedTotalChange | null = null
+  if (quote.totalChange) {
+    const baseSubtotal = baseItems.reduce((s, b) => s + b.totalCents, 0) + freeLinesCents + adjustmentsCents
+    const base = { targetCents: quote.totalChange.totalCents, baseTotalCents: baseSubtotal + round((baseSubtotal * quote.vatBp) / 10000) }
+    const ids = new Set(baseItems.map((b) => b.id))
+    try {
+      const r = distributeQuoteTotal(
+        baseItems,
+        baseSubtotal,
+        quote.totalChange.totalCents,
+        quote.vatBp,
+        quote.totalChange.excludedIds.filter((id) => ids.has(id)),
+      )
+      items = baseItems.map((b) => (b.id in r.prices ? { ...b, totalCents: r.prices[b.id], changeCents: r.prices[b.id] - b.totalCents } : b))
+      totalChange = { ...base, diffCents: r.diffCents, error: null }
+    } catch (e) {
+      totalChange = { ...base, diffCents: 0, error: e instanceof Error ? e.message : String(e) }
+    }
+  }
+
+  const itemsCents = items.reduce((s, b) => s + b.totalCents, 0)
   const subtotalCents = itemsCents + freeLinesCents + adjustmentsCents
   const vatCents = round((subtotalCents * quote.vatBp) / 10000)
   const totalCents = subtotalCents + vatCents
@@ -275,8 +318,13 @@ export function computeQuote(
       rates,
     )
     const byId = new Map(sub.items.map((b) => [b.id, b]))
-    acceptedBreakdown = items.map((b, idx) => (quote.items[idx].accepted ? (byId.get(b.id) ?? b) : b))
-    acceptedSubtotal = Math.max(0, sub.itemsCents + acceptedLines + acceptedAdjustments)
+    // Lo que el total cambiado le sumó a cada mueble se mantiene sobre el precio recalculado.
+    acceptedBreakdown = items.map((b, idx) => {
+      const r = quote.items[idx].accepted ? byId.get(b.id) : undefined
+      return r ? { ...r, totalCents: r.totalCents + b.changeCents, changeCents: b.changeCents } : b
+    })
+    const subItems = acceptedBreakdown.filter((_, idx) => quote.items[idx].accepted).reduce((s, b) => s + b.totalCents, 0)
+    acceptedSubtotal = Math.max(0, subItems + acceptedLines + acceptedAdjustments)
     acceptedTotal = acceptedSubtotal + round((acceptedSubtotal * quote.vatBp) / 10000)
     acceptedCostCents = sub.costCents
   }
@@ -290,7 +338,7 @@ export function computeQuote(
     vatCents,
     totalCents,
     acceptedTotalCents: acceptedTotal,
-    // Seña sobre lo que el cliente aceptó (si aceptó todo, es el total).
+    // Señal sobre lo que el cliente aceptó (si aceptó todo, es el total).
     depositCents: round((acceptedTotal * quote.depositBp) / 10000),
     multiplierRefCents: rates.materialsMultiplier > 0 ? round(materialsTotal * rates.materialsMultiplier) : 0,
     costCents,
@@ -299,5 +347,6 @@ export function computeQuote(
     acceptedProfitCents: acceptedSubtotal - acceptedCostCents,
     acceptedItems: acceptedBreakdown,
     recalculated,
+    totalChange,
   }
 }
