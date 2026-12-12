@@ -47,9 +47,14 @@ export function WalletPage() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Billetera</h1>
-        <Link to="/billetera/nuevo" className={buttonVariants()}>
-          <Plus /> Nuevo movimiento
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/billetera/gastos/nuevo?tipo=esporadico" className={buttonVariants({ variant: 'outline' })}>
+            <Plus /> Nuevo gasto esporádico
+          </Link>
+          <Link to="/billetera/nuevo" className={buttonVariants()}>
+            <Plus /> Nuevo movimiento
+          </Link>
+        </div>
       </div>
       <div role="tablist" aria-label="Billetera" className="flex flex-wrap gap-1" onKeyDown={onTabKey}>
         {TAB_KEYS.map((t) => (

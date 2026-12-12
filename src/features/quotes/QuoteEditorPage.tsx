@@ -33,6 +33,7 @@ import {
   type WorkshopSettings,
 } from '@/model'
 import { pdfFileName, quotePdfModel } from '@/domain/quotePdf'
+import { distributeQuoteTotal } from '@/domain/quoteTotal'
 import { withEditedItem, type ItemEdit } from './itemEdit'
 import { QuoteItemDialog } from './QuoteItemDialog'
 import { QuoteItemRow } from './QuoteItemRow'
@@ -175,6 +176,17 @@ function Editor({
       write(applyStatus(base, to, today), `Estado: ${STATUS_LABELS[to]}${dates ? ' · agendado' : ''}`, dates)
     } catch (e) {
       notifyError(e)
+    }
+  }
+
+  /** Total nuevo (con IVA): la diferencia va a los muebles (quedan con precio final manual). */
+  const changeTotal = (totalCents: number): string | null => {
+    try {
+      const r = distributeQuoteTotal(totals.items, totals.subtotalCents, totalCents, draft.vatBp)
+      setDraft({ ...draft, items: draft.items.map((i) => ({ ...i, finalPriceCents: r.prices[i.id] ?? i.finalPriceCents })) })
+      return null
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e)
     }
   }
 
@@ -645,6 +657,7 @@ function Editor({
               partial={!allAccepted}
               recalc={draft.recalcAccepted}
               onRecalcChange={acceptable ? (recalcAccepted) => setDraft({ ...draft, recalcAccepted }) : undefined}
+              onTotalChange={editable && !itemEdit ? changeTotal : undefined}
             />
           </Card>
         </aside>

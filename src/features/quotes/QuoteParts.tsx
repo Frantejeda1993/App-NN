@@ -1,8 +1,9 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/form'
 import { MoneyInput } from '@/components/ui/money-input'
-import { formatEuros } from '@/domain/money'
+import { formatEuros, parseEuros } from '@/domain/money'
 import type { ItemBreakdown, QuoteTotals } from '@/domain/quote'
 import { formatPercent } from '@/domain/percent'
 import { newLocalId } from '@/domain/quoteLifecycle'
@@ -51,10 +52,16 @@ export function QuoteSummary({
   partial,
   recalc,
   onRecalcChange,
+  onTotalChange,
 }: {
   totals: QuoteTotals
   depositBp: number
   partial: boolean
+  /**
+   * Cambiar el total (con IVA): la diferencia se reparte entre los muebles.
+   * Devuelve un mensaje de error o null si se aplicó. Sin esto no se puede cambiar.
+   */
+  onTotalChange?: (totalCents: number) => string | null
   /** Aceptación parcial: precios de lo aceptado recalculados (con `onRecalcChange`, se puede cambiar). */
   recalc?: boolean
   onRecalcChange?: (recalc: boolean) => void
@@ -99,6 +106,7 @@ export function QuoteSummary({
         {totals.adjustmentsCents !== 0 && row('Ajustes', totals.adjustmentsCents)}
         {totals.vatCents !== 0 && row('IVA', totals.vatCents)}
         {row('Total', totals.totalCents, true)}
+        {onTotalChange && <TotalEditor current={totals.totalCents} onApply={onTotalChange} />}
         {depositBp > 0 && row(`Seña (${formatPercent(depositBp)})`, totals.depositCents)}
         {partial && row(totals.recalculated ? 'Total aceptado (recalculado)' : 'Total aceptado', totals.acceptedTotalCents, true)}
         {partial && onRecalcChange && (
@@ -110,6 +118,75 @@ export function QuoteSummary({
       </div>
       <Profit totals={totals} partial={partial} />
     </div>
+  )
+}
+
+/** «Cambiar total»: escribir el total que se quiere y repartir la diferencia entre los muebles. */
+function TotalEditor({ current, onApply }: { current: number; onApply: (totalCents: number) => string | null }) {
+  const [text, setText] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const toInput = (c: number) => formatEuros(c).replace(/\s?€/, '')
+
+  if (text === null) {
+    return (
+      <Button size="sm" variant="ghost" className="self-end" onClick={() => setText(toInput(current))}>
+        <Pencil /> Cambiar total
+      </Button>
+    )
+  }
+  const cents = parseEuros(text)
+  const diff = cents !== null ? cents - current : null
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (cents === null || cents < 0) return setError('Escribí un importe válido')
+    const err = onApply(cents)
+    if (err) return setError(err)
+    setText(null)
+    setError(null)
+  }
+  return (
+    <form aria-label="Cambiar el total" onSubmit={submit} noValidate className="mt-1 flex flex-col gap-1.5 rounded-lg bg-muted/60 p-2">
+      <label htmlFor="quote-new-total" className="text-xs font-medium">
+        Total nuevo (€, con IVA)
+      </label>
+      <Input
+        id="quote-new-total"
+        inputMode="decimal"
+        value={text}
+        autoFocus
+        aria-invalid={!!error}
+        aria-describedby={error ? 'quote-new-total-error' : undefined}
+        onChange={(e) => {
+          setText(e.target.value)
+          setError(null)
+        }}
+      />
+      <p className="text-xs text-muted-foreground">
+        {diff !== null && diff !== 0
+          ? `${diff > 0 ? 'Sube' : 'Baja'} ${formatEuros(Math.abs(diff))}: se reparte entre los muebles en proporción a su precio.`
+          : 'La diferencia se reparte entre los muebles en proporción a su precio.'}
+      </p>
+      {error && (
+        <p id="quote-new-total-error" role="alert" className="text-xs font-medium text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setText(null)
+            setError(null)
+          }}
+        >
+          Cancelar
+        </Button>
+        <Button size="sm" type="submit">
+          Aplicar
+        </Button>
+      </div>
+    </form>
   )
 }
 

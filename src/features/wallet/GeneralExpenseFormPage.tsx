@@ -11,9 +11,11 @@ import { formatEuros, parseEuros } from '@/domain/money'
 import { bpMapToPercentInputs, defaultSharesFor, parsePercentInputs } from '@/domain/projects'
 import { SharesEditor } from '@/features/projects/SharesEditor'
 import { notifyError, notifyWrite } from '@/lib/notify'
-import { GeneralExpenseDataSchema, type GeneralExpenseData } from '@/model'
+import { todayIso } from '@/domain/dates'
+import { GeneralExpenseDataSchema, MovementDataSchema, shapeMovement, type GeneralExpenseData, type MovementData } from '@/model'
 import { BoxSharesEditor } from './BoxSharesEditor'
-import { payLink } from './generalExpenseLinks'
+import { PaymentSourceFields } from './PaymentSource'
+import { usePaymentSource } from './usePaymentSource'
 import { Loading } from '@/components/ui/loading'
 
 const CATEGORY_SUGGESTIONS = ['Taller', 'Alquiler', 'Servicios', 'Herramientas', 'Insumos', 'Vehículo', 'Otros']
@@ -81,6 +83,49 @@ function Form({
   const [payBoxes, setPayBoxes] = useState(() => bpMapToPercentInputs(existing?.payBoxes ?? {}))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const back = '/billetera?tab=gastos'
+  // Un esporádico nuevo se carga y se paga en el mismo formulario (como el pago de un fijo).
+  const paysNow = kind === 'esporadico' && !existing
+  const [payDate, setPayDate] = useState(todayIso())
+  const [pending, setPending] = useState(false)
+  const pay = usePaymentSource({ allowSplit: true, totalCents: parseEuros(amount) })
+  const activeBoxes = boxes.filter((b) => b.active)
+  const activeMembers = members.filter((m) => m.active)
+
+  /** Movimientos del pago (uno por parte), validados; null si hay errores (quedan en `errs`). */
+  function paymentMovements(total: number, errs: Record<string, string>): MovementData[] | null {
+    if (!payDate) errs.date = 'Elegí la fecha'
+    const parts = pending ? [{ amountCents: total, boxId: null, paidBy: null }] : pay.parts(total, errs)
+    if (!parts || Object.keys(errs).length > 0) return null
+    const out: MovementData[] = []
+    for (const p of parts) {
+      const parsed = MovementDataSchema.safeParse(
+        shapeMovement({
+          type: 'gasto_general',
+          pending,
+          payer: p.paidBy ? 'member' : 'box',
+          splitMode: false,
+          amountCents: p.amountCents,
+          date: payDate,
+          description: name,
+          category,
+          boxId: p.boxId ?? '',
+          toBoxId: '',
+          paidBy: p.paidBy ?? '',
+          memberEmail: '',
+          projectId: '',
+          projectSplits: [],
+          // Se reemplaza por el id real al crear el gasto.
+          generalExpenseId: 'nuevo',
+        }),
+      )
+      if (!parsed.success) {
+        for (const i of parsed.error.issues) errs[String(i.path[0] ?? 'form')] ??= i.message
+        return null
+      }
+      out.push(parsed.data)
+    }
+    return out
+  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -89,7 +134,7 @@ function Form({
     if (amountCents === null || amountCents <= 0) errs.amountCents = 'Escribí un importe mayor a 0'
     const parsedShares = parsePercentInputs(shares)
     if (!parsedShares.ok) errs.shares = parsedShares.error
-    const parsedBoxes = parseBoxShares(payBoxes, true)
+    const parsedBoxes = paysNow ? { ok: true as const, shares: {} } : parseBoxShares(payBoxes, true)
     if (!parsedBoxes.ok) errs.payBoxes = parsedBoxes.error
     const data: GeneralExpenseData = {
       name,
@@ -104,6 +149,7 @@ function Form({
     }
     const parsed = GeneralExpenseDataSchema.safeParse(data)
     if (!parsed.success) for (const i of parsed.error.issues) errs[String(i.path[0] ?? 'form')] ??= i.message
+    const movements = paysNow && amountCents !== null && amountCents > 0 ? paymentMovements(amountCents, errs) : null
     setErrors(errs)
     if (Object.keys(errs).length > 0 || !parsed.success) return
     if (submitting.current) return
@@ -114,11 +160,21 @@ function Form({
       if (existing) {
         notifyWrite(api.updateGeneralExpense(existing.id, parsed.data, me), 'Gasto actualizado')
         navigate(back)
-      } else {
+      } else if (paysNow && movements) {
+        // El gasto y su pago: el id del gasto se conoce al crearlo (lo genera el cliente).
         const res = api.createGeneralExpense(parsed.data, me)
-        notifyWrite(res, 'Gasto creado')
-        // Un esporádico se crea para pagarlo ya: se pasa directo al pago.
-        navigate(kind === 'esporadico' ? payLink(res.id) : back, { replace: true })
+        res.committed.catch(notifyError)
+        const linked = movements.map((m) => ({ ...m, generalExpenseId: res.id }))
+        const message = pending
+          ? 'Gasto creado, pendiente de pago'
+          : linked.length === 1
+            ? 'Gasto y pago registrados'
+            : `Gasto y pago registrados en ${linked.length} partes`
+        notifyWrite(linked.length === 1 ? api.createMovement(linked[0], me) : api.createMovements(linked, me), message)
+        navigate(back, { replace: true })
+      } else {
+        notifyWrite(api.createGeneralExpense(parsed.data, me), 'Gasto creado')
+        navigate(back, { replace: true })
       }
     } catch (err) {
       submitting.current = false
@@ -188,25 +244,41 @@ function Form({
               </p>
             )}
           </div>
-          <div className="md:col-span-2">
-            <BoxSharesEditor
-              idPrefix="ge-box"
-              legend="Cajas de donde se paga"
-              hint="Opcional. Al pagarlo se reparte entre estas cajas según el %; en cada pago lo podés cambiar."
-              optional
-              boxes={boxes}
-              value={payBoxes}
-              onChange={setPayBoxes}
-            />
-            {errors.payBoxes && (
-              <p role="alert" className="mt-1 text-sm text-destructive">
-                No se puede guardar: {errors.payBoxes}
-              </p>
-            )}
-          </div>
+          {paysNow && (
+            <div className="flex flex-col gap-3 md:col-span-2">
+              <Field id="ge-paydate" label="Fecha del pago *" error={errors.date} className="md:max-w-xs">
+                <Input id="ge-paydate" type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
+              </Field>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={pending} onChange={(e) => setPending(e.target.checked)} className="size-4" />
+                Todavía no está pagado (pendiente de pago)
+              </label>
+              {!pending && (
+                <PaymentSourceFields pay={pay} boxes={activeBoxes} members={activeMembers} errors={errors} idPrefix="ge-pay" />
+              )}
+            </div>
+          )}
+          {kind === 'fijo' && (
+            <div className="md:col-span-2">
+              <BoxSharesEditor
+                idPrefix="ge-box"
+                legend="Cajas de donde se paga"
+                hint="Opcional. Al pagarlo se reparte entre estas cajas según el %; en cada pago lo podés cambiar."
+                optional
+                boxes={boxes}
+                value={payBoxes}
+                onChange={setPayBoxes}
+              />
+              {errors.payBoxes && (
+                <p role="alert" className="mt-1 text-sm text-destructive">
+                  No se puede guardar: {errors.payBoxes}
+                </p>
+              )}
+            </div>
+          )}
           <div className="flex gap-2 md:col-span-2">
             <Button type="submit" disabled={busy}>
-              {existing ? 'Guardar cambios' : kind === 'esporadico' ? 'Crear y registrar pago' : 'Crear gasto fijo'}
+              {existing ? 'Guardar cambios' : kind === 'esporadico' ? 'Guardar gasto y pago' : 'Crear gasto fijo'}
             </Button>
             <Button variant="outline" onClick={() => navigate(back)}>
               Cancelar

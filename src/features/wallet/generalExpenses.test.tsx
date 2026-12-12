@@ -83,19 +83,85 @@ describe('gastos generales', () => {
     expect(await screen.findByText(/pagado este mes/i)).toBeInTheDocument()
   })
 
-  it('un gasto esporádico se crea y pasa directo al pago', async () => {
-    const { api } = seed()
+  it('un gasto esporádico se crea y se paga en el mismo formulario (una caja)', async () => {
+    const { api, banco } = seed()
     renderApp('/billetera/gastos/nuevo?tipo=esporadico', api)
 
     await userEvent.type(await screen.findByLabelText(/nombre/i), 'Router Dewalt')
     await userEvent.type(screen.getByLabelText(/^importe/i), '263,68')
-    await userEvent.click(screen.getByRole('button', { name: /crear y registrar pago/i }))
+    // Ya no pide las cajas en %: «¿Con qué se pagó?» como al pagar un fijo.
+    expect(screen.queryByText(/cajas de donde se paga/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /con qué se pagó/i })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /guardar gasto y pago/i }))
+    expect(await screen.findByText('Elegí la caja')).toBeInTheDocument()
 
-    expect(await screen.findByRole('heading', { name: /nuevo movimiento/i })).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText(/^caja \*/i), banco.id)
+    await userEvent.click(screen.getByRole('button', { name: /guardar gasto y pago/i }))
+
+    await waitFor(() => expect(api.movements.size).toBe(1))
     const g = [...api.generalExpenses.values()][0]
-    expect(g).toMatchObject({ kind: 'esporadico', dayOfMonth: null, category: 'Herramientas' })
-    expect(screen.getByLabelText(/gasto general \*/i)).toHaveValue(g.id)
-    expect(screen.getByLabelText(/importe/i)).toHaveValue('263,68')
+    expect(g).toMatchObject({ kind: 'esporadico', dayOfMonth: null, category: 'Herramientas', payBoxes: {} })
+    expect([...api.movements.values()][0]).toMatchObject({
+      type: 'gasto_general',
+      generalExpenseId: g.id,
+      amountCents: 26368,
+      boxId: banco.id,
+      paidBy: null,
+      date: today,
+      description: 'Router Dewalt',
+      status: 'pagado',
+    })
+    // Vuelve a la lista de gastos generales.
+    expect(await screen.findByRole('list', { name: 'Gastos esporádicos' })).toBeInTheDocument()
+  })
+
+  it('el esporádico se divide 50/50 aunque lo paguen un socio y las cajas', async () => {
+    const { api, efectivo, banco } = seed()
+    renderApp('/billetera/gastos/nuevo?tipo=esporadico', api)
+
+    await userEvent.type(await screen.findByLabelText(/nombre/i), 'Sierra')
+    await userEvent.type(screen.getByLabelText(/^importe/i), '100')
+    await userEvent.click(screen.getByLabelText(/parte un socio y el resto las cajas/i))
+    await userEvent.selectOptions(screen.getByLabelText(/socio que pone una parte/i), 'nacho@gmail.com')
+    await userEvent.type(screen.getByLabelText(/cuánto pone el socio/i), '30')
+    await userEvent.click(screen.getByLabelText(/repartir entre varias cajas/i))
+    await userEvent.type(screen.getByLabelText('Efectivo'), '50')
+    await userEvent.type(screen.getByLabelText('Banco'), '20')
+    await userEvent.click(screen.getByRole('button', { name: /guardar gasto y pago/i }))
+
+    await waitFor(() => expect(api.movements.size).toBe(3))
+    const g = [...api.generalExpenses.values()][0]
+    // Cómo se divide (50/50) es del gasto; de dónde salió la plata, de los movimientos.
+    expect(g.shares).toMatchObject(SHARES)
+    const parts = [...api.movements.values()].map((m) => [m.amountCents, m.boxId, m.paidBy, m.generalExpenseId])
+    expect(parts).toEqual(
+      expect.arrayContaining([
+        [3000, null, 'nacho@gmail.com', g.id],
+        [5000, efectivo.id, null, g.id],
+        [2000, banco.id, null, g.id],
+      ]),
+    )
+  })
+
+  it('el esporádico puede quedar pendiente de pago', async () => {
+    const { api } = seed()
+    renderApp('/billetera/gastos/nuevo?tipo=esporadico', api)
+    await userEvent.type(await screen.findByLabelText(/nombre/i), 'Lijas')
+    await userEvent.type(screen.getByLabelText(/^importe/i), '12')
+    await userEvent.click(screen.getByLabelText(/todavía no está pagado/i))
+    expect(screen.queryByRole('group', { name: /con qué se pagó/i })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /guardar gasto y pago/i }))
+    await waitFor(() => expect(api.movements.size).toBe(1))
+    expect([...api.movements.values()][0]).toMatchObject({ status: 'pendiente_pago', boxId: null, paidBy: null, amountCents: 1200 })
+  })
+
+  it('el botón de gasto esporádico está arriba, al lado de Nuevo movimiento', async () => {
+    renderApp('/billetera', seed().api)
+    expect(await screen.findByRole('link', { name: /nuevo gasto esporádico/i })).toHaveAttribute(
+      'href',
+      '/billetera/gastos/nuevo?tipo=esporadico',
+    )
+    expect(screen.getByRole('link', { name: /nuevo movimiento/i })).toBeInTheDocument()
   })
 
   it('el pago del gasto general puede salir del bolsillo de un socio (genera deuda)', async () => {

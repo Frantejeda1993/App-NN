@@ -299,4 +299,42 @@ describe('presupuestos', () => {
     await userEvent.selectOptions(projectSelect, project.id)
     expect(clientSelect).toHaveValue(client.id)
   })
+
+  it('cambiar el total reparte la diferencia entre los muebles', async () => {
+    const { api } = setup()
+    const q = api.seedQuote({
+      title: 'Cocina',
+      items: [item({ finalPriceCents: 30000 }), item({ id: 'i2', name: 'Alto 100', finalPriceCents: 10000 })],
+    })
+    renderApp(`/presupuestos/${q.id}`, api)
+
+    await userEvent.click(await screen.findByRole('button', { name: /cambiar total/i }))
+    const form = screen.getByRole('form', { name: /cambiar el total/i })
+    const input = within(form).getByLabelText(/total nuevo/i)
+    await userEvent.clear(input)
+    await userEvent.type(input, '500')
+    expect(form).toHaveTextContent(/sube 100,00/i)
+    await userEvent.click(within(form).getByRole('button', { name: /aplicar/i }))
+    expect(screen.queryByRole('form', { name: /cambiar el total/i })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /guardar presupuesto/i }))
+    await waitFor(() => expect(api.quotes.get(q.id)!.items.map((i) => i.finalPriceCents)).toEqual([37500, 12500]))
+    expect(api.quotes.get(q.id)!.totals.totalCents).toBe(50000)
+  })
+
+  it('no deja un total que pondría los muebles en negativo', async () => {
+    const { api } = setup()
+    const q = api.seedQuote({
+      title: 'Cocina',
+      items: [item({ finalPriceCents: 10000 })],
+      adjustments: [{ id: 'a1', reason: 'Flete', amountCents: 5000 }],
+    })
+    renderApp(`/presupuestos/${q.id}`, api)
+    await userEvent.click(await screen.findByRole('button', { name: /cambiar total/i }))
+    const input = screen.getByLabelText(/total nuevo/i)
+    await userEvent.clear(input)
+    await userEvent.type(input, '20')
+    await userEvent.click(screen.getByRole('button', { name: /aplicar/i }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/negativo/i)
+  })
 })
