@@ -180,9 +180,9 @@ function Editor({
   }
 
   /** Total nuevo (con IVA): la diferencia va a los muebles (quedan con precio final manual). */
-  const changeTotal = (totalCents: number): string | null => {
+  const changeTotal = (totalCents: number, excludedIds: string[]): string | null => {
     try {
-      const r = distributeQuoteTotal(totals.items, totals.subtotalCents, totalCents, draft.vatBp)
+      const r = distributeQuoteTotal(totals.items, totals.subtotalCents, totalCents, draft.vatBp, excludedIds)
       setDraft({ ...draft, items: draft.items.map((i) => ({ ...i, finalPriceCents: r.prices[i.id] ?? i.finalPriceCents })) })
       return null
     } catch (e) {
@@ -658,6 +658,7 @@ function Editor({
               recalc={draft.recalcAccepted}
               onRecalcChange={acceptable ? (recalcAccepted) => setDraft({ ...draft, recalcAccepted }) : undefined}
               onTotalChange={editable && !itemEdit ? changeTotal : undefined}
+              totalItems={draft.items.map((i, idx) => ({ id: i.id, name: i.name, totalCents: totals.items[idx]?.totalCents ?? 0 }))}
             />
           </Card>
         </aside>

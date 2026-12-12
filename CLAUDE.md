@@ -119,7 +119,8 @@ tocaste `firestore.rules`, también `npm run test:rules` (o el CI, que corre con
   (`paidWithAmount` ajusta en proporción las partes entre proyectos).
 - **Cambiar el total del presupuesto** (`distributeQuoteTotal`, `src/domain/quoteTotal.ts`): el total nuevo es con
   IVA; la diferencia del subtotal se reparte entre los muebles en proporción a su precio (`allocateByWeights`) y
-  queda en `finalPriceCents` de cada uno. Líneas libres y ajustes no se tocan; nunca deja muebles en negativo.
+  queda en `finalPriceCents` de cada uno. Se pueden exceptuar muebles (conservan su precio). Líneas libres y
+  ajustes no se tocan; nunca deja muebles en negativo.
 - **Motivo del cambio**: `updateMovement(..., reason)` lo guarda en `auditLog.reason` (opcional).
 - **Lo que falta comprar** (`pendingPurchases`, `src/domain/shopping.ts`): líneas de la lista de
   compras del presupuesto aceptado sin marcar como compradas (los herrajes a mano usan

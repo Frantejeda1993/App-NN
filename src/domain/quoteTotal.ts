@@ -1,7 +1,7 @@
 /**
  * Cambiar el total de un presupuesto: la diferencia se reparte entre todos los
  * muebles en proporción a su precio actual (quedan con precio final manual).
- * Las líneas libres y los ajustes no se tocan.
+ * Los muebles exceptuados conservan su precio; las líneas libres y los ajustes no se tocan.
  */
 import { allocateByWeights } from './percent'
 
@@ -21,7 +21,7 @@ export function subtotalForTotal(totalCents: number, vatBp: number): number {
 }
 
 export interface TotalChange {
-  /** Precio final nuevo de cada mueble (id → céntimos, línea completa). */
+  /** Precio final nuevo de cada mueble que absorbe la diferencia (id → céntimos, línea completa). */
   prices: Record<string, number>
   /** Diferencia repartida entre los muebles (sin IVA). */
   diffCents: number
@@ -32,25 +32,34 @@ export interface TotalChange {
 /**
  * Precios de los muebles para que el presupuesto llegue a `targetTotalCents`
  * (con IVA). `items`: precio actual de cada mueble (línea completa, cantidad
- * incluida); `subtotalCents`: subtotal actual sin IVA (muebles + líneas libres + ajustes).
+ * incluida); `subtotalCents`: subtotal actual sin IVA (muebles + líneas libres + ajustes);
+ * `excludedIds`: muebles que no entran en el reparto (quedan con su precio).
  */
 export function distributeQuoteTotal(
   items: { id: string; totalCents: number }[],
   subtotalCents: number,
   targetTotalCents: number,
   vatBp: number,
+  excludedIds: readonly string[] = [],
 ): TotalChange {
   if (!Number.isInteger(targetTotalCents) || targetTotalCents < 0) throw new Error('El total tiene que ser un importe válido')
   if (items.length === 0) throw new Error('El presupuesto no tiene muebles para repartir la diferencia')
+  const excluded = new Set(excludedIds)
+  const shared = items.filter((i) => !excluded.has(i.id))
+  if (shared.length === 0) throw new Error('Elegí al menos un mueble para repartir la diferencia')
   const targetSubtotal = subtotalForTotal(targetTotalCents, vatBp)
   const diffCents = targetSubtotal - subtotalCents
-  const itemsNow = items.reduce((s, i) => s + i.totalCents, 0)
+  const itemsNow = shared.reduce((s, i) => s + i.totalCents, 0)
   const itemsTarget = itemsNow + diffCents
   if (itemsTarget < 0) {
-    throw new Error('Ese total no alcanza ni para las líneas libres y los ajustes: los muebles quedarían en negativo')
+    throw new Error(
+      excluded.size > 0
+        ? 'Ese total no alcanza con los muebles exceptuados: los elegidos quedarían en negativo'
+        : 'Ese total no alcanza ni para las líneas libres y los ajustes: los muebles quedarían en negativo',
+    )
   }
   // En proporción al precio de cada mueble; si todos están en 0, en partes iguales.
-  const weights = Object.fromEntries(items.map((i) => [i.id, itemsNow > 0 ? i.totalCents : 1]))
+  const weights = Object.fromEntries(shared.map((i) => [i.id, itemsNow > 0 ? i.totalCents : 1]))
   const prices = allocateByWeights(itemsTarget, weights)
   return { prices, diffCents, totalCents: withVat(targetSubtotal, vatBp) }
 }

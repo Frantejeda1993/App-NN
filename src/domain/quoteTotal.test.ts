@@ -58,4 +58,24 @@ describe('cambiar el total del presupuesto', () => {
     expect(() => distributeQuoteTotal([], 0, 1000, 0)).toThrow(/no tiene muebles/)
     expect(() => distributeQuoteTotal([{ id: 'a', totalCents: 1000 }], 1000, -1, 0)).toThrow()
   })
+
+  it('los muebles exceptuados conservan su precio y el resto absorbe la diferencia', () => {
+    const items = [
+      { id: 'a', totalCents: 30000 },
+      { id: 'b', totalCents: 10000 },
+      { id: 'c', totalCents: 20000 },
+    ]
+    // 600 → 700: los 100 de diferencia van solo a a y b (3:1).
+    const r = distributeQuoteTotal(items, 60000, 70000, 0, ['c'])
+    expect(r.prices).toEqual({ a: 37500, b: 12500 })
+    expect(r.prices.c).toBeUndefined()
+    expect(r.totalCents).toBe(70000)
+  })
+
+  it('pide al menos un mueble y no deja los elegidos en negativo', () => {
+    const items = [{ id: 'a', totalCents: 1000 }, { id: 'b', totalCents: 5000 }]
+    expect(() => distributeQuoteTotal(items, 6000, 7000, 0, ['a', 'b'])).toThrow(/al menos un mueble/)
+    // Bajar 2000 solo desde a (10 €) lo dejaría en −10 €.
+    expect(() => distributeQuoteTotal(items, 6000, 4000, 0, ['b'])).toThrow(/exceptuados/)
+  })
 })
